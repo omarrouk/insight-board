@@ -14,27 +14,30 @@ async function get(article) {
   ])).digest("hex");
   const cached = article.aiSummary;
   if (cached?.version === VERSION && cached.sourceHash === sourceHash &&
-      openRouter.isUsableSummary(cached.text, article)) return cached.text;
+      openRouter.isUsableSummary(cached.text, article)) return { text: cached.text, reason: "cache_hit" };
 
   const key = `${article.articleId}:${sourceHash}`;
   if (inFlight.has(key)) return inFlight.get(key);
   const now = Date.now();
   recentStarts = recentStarts.filter((started) => now - started < 60_000);
-  if (!openRouter.isConfigured() || !(article.content || article.description)?.trim() ||
-      inFlight.size >= MAX_CONCURRENT || recentStarts.length >= MAX_CALLS_PER_MINUTE) return null;
+  if (!openRouter.isConfigured()) return { reason: "key_not_configured" };
+  if (!(article.content || article.description)?.trim()) return { reason: "source_empty" };
+  if (inFlight.size >= MAX_CONCURRENT) return { reason: "concurrency_limit" };
+  if (recentStarts.length >= MAX_CALLS_PER_MINUTE) return { reason: "minute_limit" };
 
   recentStarts.push(now);
   const work = (async () => {
-    const text = await openRouter.generateSummary(article);
-    if (!text) return null;
+    const outcome = await openRouter.generateSummary(article);
+    const { text } = outcome;
+    if (!text) return outcome;
     try {
       await Article.updateOne({ articleId: article.articleId }, {
         $set: { aiSummary: { text, version: VERSION, sourceHash } },
       });
     } catch {
-      console.error("Could not cache article summary");
+      return { ...outcome, reason: "generated_cache_write_failed" };
     }
-    return text;
+    return outcome;
   })();
   inFlight.set(key, work);
   try { return await work; }

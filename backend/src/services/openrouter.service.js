@@ -9,7 +9,7 @@ class OpenRouterService {
   }
 
   async generateSummary(article) {
-    if (!this.isConfigured()) return null;
+    if (!this.isConfigured()) return { reason: "key_not_configured" };
     try {
       const response = await axios.post(`${this.baseURL}/chat/completions`, {
         model: this.model,
@@ -34,10 +34,19 @@ class OpenRouterService {
       });
       const choice = response.data?.choices?.[0];
       const text = choice?.message?.content?.trim();
-      return choice?.finish_reason !== "length" && this.isUsableSummary(text, article) ? text : null;
-    } catch {
-      console.error("OpenRouter summary unavailable");
-      return null;
+      if (choice?.finish_reason === "length") return { reason: "output_truncated" };
+      if (!text) return { reason: "output_empty" };
+      if (!this.isUsableSummary(text, article)) return { reason: "output_rejected" };
+      return { text, reason: "generated" };
+    } catch (error) {
+      const status = error?.response?.status;
+      if (Number.isInteger(status) && status >= 100 && status <= 599) {
+        return { reason: "provider_http_error", status };
+      }
+      if (error?.code === "ECONNABORTED" || error?.code === "ETIMEDOUT") {
+        return { reason: "provider_timeout" };
+      }
+      return { reason: "provider_error" };
     }
   }
 

@@ -139,12 +139,20 @@ exports.getArticleSummaries = async (req, res, next) => {
         !articleIds.every((id) => typeof id === "string" && /^\d{1,10}$/.test(id))) {
       return res.status(400).json({ status: "error", message: "Provide 1 to 10 article IDs" });
     }
-    const articles = await Article.find({ articleId: { $in: [...new Set(articleIds)] } });
+    const ids = [...new Set(articleIds)];
+    const articles = await Article.find({ articleId: { $in: ids } });
     const summaries = {};
+    const reasons = {};
+    const providerStatuses = {};
+    const missing = ids.length - articles.length;
+    if (missing > 0) reasons.article_not_staged = missing;
     for (const article of articles) {
-      const text = await articleSummaries.get(article);
+      const { text, reason, status } = await articleSummaries.get(article);
       if (text) summaries[article.articleId] = text;
+      reasons[reason] = (reasons[reason] || 0) + 1;
+      if (status !== undefined) providerStatuses[status] = (providerStatuses[status] || 0) + 1;
     }
+    console.info(JSON.stringify({ event: "news_summary_batch", requested: ids.length, reasons, providerStatuses }));
     res.json({ status: "success", data: { summaries } });
   } catch (error) {
     next(error);

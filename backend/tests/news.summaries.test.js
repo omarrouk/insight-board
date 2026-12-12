@@ -20,9 +20,17 @@ const description = "The city council voted to extend late-night bus service. Ro
 const generated = "Night buses will run later under a plan approved by the council. Riders will see new routes in July.";
 const providerResponse = (text) => ({ data: { choices: [{ message: { content: text } }] } });
 let article;
+let batchLog;
+let clock;
+let testTime = Date.now();
+const diagnostics = () => batchLog.mock.calls.map(([line]) => JSON.parse(line));
 
 beforeEach(() => {
   jest.resetAllMocks();
+  // Keep the real limiter active, with a separate time window for each test.
+  testTime += 61_000;
+  clock = jest.spyOn(Date, "now").mockReturnValue(testTime);
+  batchLog = jest.spyOn(console, "info").mockImplementation(() => {});
   openRouter.apiKey = "fixture-only";
   const headline = { title, description, publishedAt: "2026-01-01T12:00:00Z", source: { name: "Fixture" } };
   axios.get.mockResolvedValue({ data: { totalArticles: 1, articles: [headline] } });
@@ -32,6 +40,11 @@ beforeEach(() => {
   });
   Article.find.mockImplementation(async ({ articleId }) => articleId.$in.includes(article?.articleId) ? [article] : []);
   Article.updateOne.mockImplementation(async (_filter, update) => { article.aiSummary = update.$set.aiSummary; });
+});
+
+afterEach(() => {
+  batchLog.mockRestore();
+  clock.mockRestore();
 });
 
 const feed = () => request(app).get("/api/news").expect(200);
@@ -59,6 +72,10 @@ test("feed returns without AI; public ID batch uses saved provider text and reus
   expect((await batch(payload).expect(200)).body.data.summaries).toEqual({ [id]: generated });
   expect(axios.get).toHaveBeenCalledTimes(1);
   expect(axios.post).toHaveBeenCalledTimes(1);
+  expect(diagnostics()).toEqual([
+    { event: "news_summary_batch", requested: 1, reasons: { generated: 1 }, providerStatuses: {} },
+    { event: "news_summary_batch", requested: 1, reasons: { cache_hit: 1 }, providerStatuses: {} },
+  ]);
 });
 
 test("missing or copied provider output does not become a summary", async () => {
@@ -107,4 +124,52 @@ test("overlapping requests for one article share one provider call", async () =>
   expect((await first).data.summaries).toEqual({ [id]: generated });
   expect((await second).data.summaries).toEqual({ [id]: generated });
   expect(axios.post).toHaveBeenCalledTimes(1);
+});
+
+
+test("valid batches distinguish missing key and missing staged article without logging IDs", async () => {
+  await feed();
+  openRouter.apiKey = "openrouter_key";
+  expect((await batch({ articleIds: [article.articleId, "42", "42"] }).expect(200)).body.data.summaries).toEqual({});
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(diagnostics()).toEqual([
+    { event: "news_summary_batch", requested: 2, reasons: { article_not_staged: 1, key_not_configured: 1 }, providerStatuses: {} },
+  ]);
+});
+
+test.each([
+  ["provider_http_error", { response: { status: 401, data: { message: "never-log-provider-body" } } }, { 401: 1 }],
+  ["provider_timeout", { code: "ECONNABORTED" }, {}],
+  ["provider_error", { code: "arbitrary-private-string" }, {}],
+])("logs only sanitized %s diagnostics", async (reason, providerError, providerStatuses) => {
+  await feed();
+  axios.post.mockRejectedValueOnce({ ...providerError, config: { headers: { Authorization: "never-log-key" } } });
+  expect((await batch({ articleIds: [article.articleId] }).expect(200)).body.data.summaries).toEqual({});
+  expect(diagnostics()).toEqual([
+    { event: "news_summary_batch", requested: 1, reasons: { [reason]: 1 }, providerStatuses },
+  ]);
+  expect(batchLog.mock.calls[0][0]).not.toMatch(/never-log|arbitrary-private-string|city council/i);
+  expect(Article.updateOne).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["output_empty", undefined, "stop"],
+  ["output_truncated", generated, "length"],
+  ["output_rejected", description, "stop"],
+])("logs %s without exposing the provider output", async (reason, content, finish_reason) => {
+  await feed();
+  axios.post.mockResolvedValueOnce({ data: { choices: [{ finish_reason, message: { content } }] } });
+  expect((await batch({ articleIds: [article.articleId] }).expect(200)).body.data.summaries).toEqual({});
+  expect(diagnostics()).toEqual([
+    { event: "news_summary_batch", requested: 1, reasons: { [reason]: 1 }, providerStatuses: {} },
+  ]);
+});
+
+test("a cache write failure does not remove a valid summary from the response", async () => {
+  await feed();
+  Article.updateOne.mockRejectedValueOnce(new Error("private database details"));
+  expect((await batch({ articleIds: [article.articleId] }).expect(200)).body.data.summaries).toEqual({ [article.articleId]: generated });
+  expect(diagnostics()).toEqual([
+    { event: "news_summary_batch", requested: 1, reasons: { generated_cache_write_failed: 1 }, providerStatuses: {} },
+  ]);
 });
