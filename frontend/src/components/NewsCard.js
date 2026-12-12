@@ -4,10 +4,10 @@ import { useState } from "react";
 import {
   formatRelativeTime,
   getCategoryColor,
-  truncateText,
 } from "@/lib/utils";
-import { FiHeart, FiExternalLink, FiClock } from "react-icons/fi";
+import { FiHeart, FiExternalLink, FiClock, FiZap } from "react-icons/fi";
 import Image from "next/image";
+import { newsAPI } from "@/lib/api";
 
 export default function NewsCard({
   article,
@@ -15,16 +15,34 @@ export default function NewsCard({
   isFavorited = false,
 }) {
   const [imageError, setImageError] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [summary, setSummary] = useState(null);
+  const [summaryState, setSummaryState] = useState("idle");
+
+  const requestSummary = async () => {
+    if (summaryState === "loading" || !article.articleId) return;
+    setSummaryState("loading");
+    try {
+      const { data } = await newsAPI.getSummary({ articleIds: [article.articleId] });
+      const text = data?.data?.summaries?.[article.articleId];
+      if (typeof text === "string" && text.trim()) {
+        setSummary(text);
+        setSummaryState("ready");
+        return;
+      }
+    } catch {
+      // Keep the article and its layout intact if summaries are unavailable.
+    }
+    setSummaryState("unavailable");
+  };
 
   const handleImageError = () => {
     setImageError(true);
   };
 
   return (
-    <div className="card hover:shadow-lg transition-all duration-300 animate-slide-up">
+    <div className="card min-w-0 overflow-hidden hover:shadow-lg transition-all duration-300 animate-slide-up">
       {/* Image */}
-      <div className="relative h-48 -mx-6 -mt-6 mb-4 rounded-t-xl overflow-hidden bg-gradient-to-br from-blue-400 to-purple-600">
+      <div className="relative h-44 sm:h-48 -mx-6 -mt-6 mb-4 rounded-t-xl overflow-hidden bg-gradient-to-br from-blue-400 to-purple-600">
         {article.urlToImage && !imageError ? (
           <Image
             src={article.urlToImage}
@@ -65,56 +83,50 @@ export default function NewsCard({
         {/* Meta Info */}
         <div className="flex items-center justify-between gap-2">
           <span
-            className={`category-badge ${getCategoryColor(article.category)}`}
+            className={`category-badge max-w-[52%] truncate ${getCategoryColor(article.category)}`}
           >
             {article.source?.name || article.category || "News"}
           </span>
-          <span className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
+          <span className="flex shrink-0 items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
             <FiClock className="w-4 h-4" />
             {formatRelativeTime(article.publishedAt)}
           </span>
         </div>
 
         {/* Title */}
-        <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 line-clamp-2">
+        <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 h-14 line-clamp-2 break-words">
           {article.title}
         </h3>
 
-        {/* Author */}
-        {article.author && (
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            By {article.author}
-          </p>
-        )}
+        {/* Provider description and summary look different and keep separate space. */}
+        <p className="h-[4.5rem] text-gray-700 dark:text-gray-300 line-clamp-3 break-words">
+          {article.description}
+        </p>
 
-        {/* Description */}
-        {article.description && (
-          <p className="text-gray-700 dark:text-gray-300 line-clamp-3">
-            {article.description}
-          </p>
-        )}
-
-        {/* AI Summary */}
-        {article.summary && (
-          <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 border-l-4 border-blue-500">
-            <p className="text-xs font-semibold text-blue-700 dark:text-blue-300 mb-1">
-              AI Summary
-            </p>
-            <p className="text-sm text-gray-700 dark:text-gray-300">
-              {isExpanded
-                ? article.summary
-                : truncateText(article.summary, 150)}
-            </p>
-            {article.summary.length > 150 && (
-              <button
-                onClick={() => setIsExpanded(!isExpanded)}
-                className="text-xs text-blue-600 dark:text-blue-400 hover:underline mt-1"
-              >
-                {isExpanded ? "Show less" : "Read more"}
-              </button>
-            )}
+        <section aria-label="AI Summary" aria-busy={summaryState === "loading"} className="h-32 rounded-lg border-l-4 border-blue-500 bg-blue-50 p-3 dark:bg-blue-900/20">
+          <div className="flex h-5 items-start justify-between gap-2 text-xs font-semibold text-blue-700 dark:text-blue-300">
+            <span>AI Summary</span>
+            {summaryState === "ready" && <span aria-hidden="true">Scroll to read ↓</span>}
           </div>
-        )}
+          {summaryState === "ready" ? (
+            <div aria-label="Summary text" tabIndex={0} className="h-[5.25rem] overflow-y-auto overscroll-contain break-words pr-2 text-sm leading-[1.25rem] text-gray-700 dark:text-gray-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+              {summary}
+            </div>
+          ) : (
+            <div className="flex h-[5.25rem] flex-col items-center justify-center gap-1 text-center" aria-live="polite">
+              {summaryState === "loading" ? (
+                <p className="text-sm text-gray-700 dark:text-gray-300">Summarizing…</p>
+              ) : (
+                <>
+                  {summaryState === "unavailable" && <p className="text-xs text-gray-700 dark:text-gray-300">Summary not available.</p>}
+                  <button type="button" disabled={!article.articleId} className="btn-primary inline-flex min-h-11 items-center justify-center gap-2 text-sm disabled:opacity-60" onClick={requestSummary}>
+                    <FiZap aria-hidden="true" /> {summaryState === "unavailable" ? "Try again" : "Summarize article"}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </section>
 
         {/* Read More Link */}
         <a

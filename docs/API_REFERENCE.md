@@ -312,7 +312,7 @@ GET /api/news/categories/technology?page=2&limit=10
 
 Load summaries for up to 10 article IDs returned by the news feed. This endpoint
 uses server-stored article text, not client-provided prose. It does not call GNews.
-The dashboard requests summaries separately after loading the feed.
+The dashboard sends a one-ID request when a visitor presses **Summarize article**. Dashboard search results are staged in the same way as headlines.
 
 **Authentication:** None
 

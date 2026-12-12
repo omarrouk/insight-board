@@ -10,6 +10,9 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { FiSearch, FiFilter } from "react-icons/fi";
 import toast from "react-hot-toast";
 
+const PAGE_SIZE = 10;
+const MAX_PROVIDER_RESULTS = 1000;
+
 const CATEGORIES = [
   { value: "", label: "All News" },
   { value: "technology", label: "Technology" },
@@ -26,29 +29,35 @@ export default function DashboardPage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   // Debounce search
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery);
+      const query = searchQuery.trim();
+      if (query !== debouncedSearch) {
+        setPage(1);
+        setDebouncedSearch(query);
+      }
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, debouncedSearch]);
 
   // Fetch news
   const {
     data: newsData,
     isLoading,
     error,
+    refetch,
   } = useQuery(
-    ["news", selectedCategory, debouncedSearch],
+    ["news", selectedCategory, debouncedSearch, page],
     async () => {
       if (debouncedSearch) {
-        const response = await newsAPI.searchNews(debouncedSearch);
+        const response = await newsAPI.searchNews(debouncedSearch, { page, limit: PAGE_SIZE });
         return response.data;
       } else {
-        const params = selectedCategory ? { category: selectedCategory } : {};
+        const params = { page, limit: PAGE_SIZE, ...(selectedCategory ? { category: selectedCategory } : {}) };
         const response = await newsAPI.getNews(params);
         return response.data;
       }
@@ -59,17 +68,20 @@ export default function DashboardPage() {
     }
   );
 
-  // Articles render from the feed query before the separate summary query completes.
-  const articleIds = debouncedSearch ? [] : (newsData?.data?.articles || [])
-    .map((article) => article.articleId).filter(Boolean);
-  const { data: summaries } = useQuery(
-    ["news-summaries", articleIds],
-    async () => (await newsAPI.getSummary({ articleIds })).data.data.summaries,
-    { enabled: articleIds.length > 0, retry: false },
+  const articles = newsData?.data?.articles || [];
+  const totalResults = newsData?.totalResults;
+  const hasNext = articles.length === PAGE_SIZE && page * PAGE_SIZE < Math.min(
+    Number.isFinite(totalResults) ? totalResults : MAX_PROVIDER_RESULTS,
+    MAX_PROVIDER_RESULTS,
   );
 
+  const changePage = (nextPage) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   // Fetch favorites if authenticated
-  const { data: favoritesData } = useQuery(
+  useQuery(
     ["favorites"],
     async () => {
       const response = await userAPI.getFavorites();
@@ -161,7 +173,9 @@ export default function DashboardPage() {
               <button
                 key={category.value}
                 onClick={() => {
+                  setPage(1);
                   setSelectedCategory(category.value);
+                  setDebouncedSearch("");
                   setSearchQuery("");
                 }}
                 className={`category-badge flex-shrink-0 ${
@@ -185,13 +199,13 @@ export default function DashboardPage() {
               Failed to load news. Please try again.
             </p>
             <button
-              onClick={() => window.location.reload()}
+              onClick={() => refetch()}
               className="btn-primary"
             >
               Retry
             </button>
           </div>
-        ) : newsData?.data?.articles?.length === 0 ? (
+        ) : articles.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-600 dark:text-gray-400 text-lg">
               No articles found. Try a different search or category.
@@ -200,10 +214,10 @@ export default function DashboardPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {newsData?.data?.articles?.map((article, index) => (
+              {articles.map((article, index) => (
                 <NewsCard
-                  key={article.articleId || index}
-                  article={{ ...article, summary: summaries?.[article.articleId] }}
+                  key={`${page}:${debouncedSearch}:${selectedCategory}:${article.articleId || index}`}
+                  article={article}
                   onFavoriteToggle={handleFavoriteToggle}
                   isFavorited={isFavorited(article.articleId)}
                 />
@@ -218,6 +232,17 @@ export default function DashboardPage() {
               </div>
             )}
           </>
+        )}
+        {(!isLoading && (!error && articles.length > 0 || page > 1)) && (
+          <nav aria-label="News pages" className="mx-auto mt-6 grid max-w-md grid-cols-[1fr_auto_1fr] items-center gap-3">
+            <button type="button" className="btn-secondary min-h-11 disabled:cursor-not-allowed disabled:opacity-60" disabled={page === 1} onClick={() => changePage(page - 1)}>
+              <span aria-hidden="true">‹ </span>Previous
+            </button>
+            <span aria-live="polite" className="text-sm font-semibold">Page {page}</span>
+            <button type="button" className="btn-secondary min-h-11 disabled:cursor-not-allowed disabled:opacity-60" disabled={!hasNext} onClick={() => changePage(page + 1)}>
+              Next<span aria-hidden="true"> ›</span>
+            </button>
+          </nav>
         )}
       </main>
     </div>

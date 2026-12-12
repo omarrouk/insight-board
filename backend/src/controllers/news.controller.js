@@ -3,6 +3,23 @@ const Article = require("../models/Article.model");
 const gnewsService = require("../services/gnews.service");
 const articleSummaries = require("../services/article-summaries.service");
 
+// Stage only provider-sourced text. A failed write must not hide news.
+async function stageArticles(articles) {
+  try {
+    if (articles.length) {
+      await Article.bulkWrite(articles.map((article) => ({
+        updateOne: {
+          filter: { articleId: article.articleId },
+          update: { $set: { ...article, content: article.content ?? null, description: article.description ?? null } },
+          upsert: true,
+        },
+      })), { ordered: false });
+    }
+  } catch {
+    console.error("Could not stage articles for summaries");
+  }
+}
+
 /**
  * @desc    Get news articles
  * @route   GET /api/news
@@ -19,20 +36,7 @@ exports.getNews = async (req, res, next) => {
       pageSize: parseInt(limit),
     });
 
-    // Save only server-sourced article fields. A failed staging write must not hide news.
-    try {
-      if (newsData.articles.length) {
-        await Article.bulkWrite(newsData.articles.map((article) => ({
-          updateOne: {
-            filter: { articleId: article.articleId },
-            update: { $set: { ...article, content: article.content ?? null, description: article.description ?? null } },
-            upsert: true,
-          },
-        })), { ordered: false });
-      }
-    } catch {
-      console.error("Could not stage articles for summaries");
-    }
+    await stageArticles(newsData.articles);
 
     res.status(200).json({
       status: "success",
@@ -69,6 +73,8 @@ exports.searchNews = async (req, res, next) => {
       page: parseInt(page),
       pageSize: parseInt(limit),
     });
+
+    await stageArticles(newsData.articles);
 
     res.status(200).json({
       status: "success",

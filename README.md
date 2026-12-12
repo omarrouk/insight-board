@@ -9,7 +9,8 @@
 ## ✨ Features
 
 - **Real-time News Feeds** - Get the latest headlines as they happen
-- **AI Summaries** - Rephrased summaries load automatically after the dashboard feed appears, for guests and signed-in users. If no usable summary is available, the article stays visible without a summary.
+- **AI Summaries** - Guests and signed-in users can press **Summarize article** on any dashboard card. Only that article is requested. The summary scrolls inside the card, without changing its height.
+- **Pagination** - Use Previous and Next below the feed to browse up to 10 results per page. Changing a filter or search returns you to page 1.
 - **Smart Filtering** - Browse by categories like Tech, Science, Business, and more
 - **Personal Collections** - Save your favorite articles for later reading
 - **Quick Search** - Find exactly what you're looking for

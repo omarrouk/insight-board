@@ -242,3 +242,12 @@ test("batch deadline also bounds the database read and never starts late provide
   await new Promise(setImmediate);
   expect(axios.post).not.toHaveBeenCalled();
 });
+
+test("search results stage provider text for a single on-demand summary", async () => {
+  const result = await request(app).get("/api/news/search?q=transit&page=2&limit=10").expect(200);
+  const id = result.body.data.articles[0].articleId;
+  expect(result.body.page).toBe(2);
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(Article.bulkWrite.mock.calls[0][0][0].updateOne.update.$set.description).toBe(description);
+  expect((await batch({ articleIds: [id] }).expect(200)).body.data.summaries).toEqual({ [id]: generated });
+});
