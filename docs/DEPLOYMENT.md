@@ -83,7 +83,7 @@ Click on **"Advanced"** and add these environment variables:
 | `MONGODB_URI`        | Your MongoDB Atlas connection string                                  |
 | `JWT_SECRET`         | A strong random string (use a password generator!)                    |
 | `JWT_EXPIRE`         | `7d`                                                                  |
-| `NEWS_API_KEY`       | Your NewsAPI key                                                      |
+| `GNEWS_API_KEY`       | Your GNews key                                                      |
 | `OPENROUTER_API_KEY` | Your OpenRouter key                                                   |
 | `CORS_ORIGIN`        | Leave as `*` for now (we'll update this after deploying the frontend) |
 
@@ -277,7 +277,7 @@ MongoDB Atlas automatic backups (check settings).
 - Solution: Update `CORS_ORIGIN` environment variable
 - Solution: Ensure no trailing slash in URL
 
-**Issue:** "NewsAPI 401 error"
+**Issue:** "GNews 401 error"
 
 - Solution: Verify API key is correct
 - Solution: Check if API key is active

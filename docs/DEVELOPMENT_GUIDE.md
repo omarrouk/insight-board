@@ -56,7 +56,7 @@ Then edit `backend\.env` and add:
 ```
 MONGODB_URI=<your_mongodb_connection_string>
 JWT_SECRET=<any_random_string>
-NEWS_API_KEY=<your_newsapi_key>
+GNEWS_API_KEY=<your_gnews_key>
 OPENROUTER_API_KEY=<your_openrouter_key>
 ```
 
@@ -71,9 +71,9 @@ Default values should work for local development.
 
 #### 5. Get API Keys
 
-**NewsAPI (Free):**
+**GNews (Free):**
 
-1. Go to https://newsapi.org
+1. Go to https://gnews.io
 2. Click "Get API Key"
 3. Register for free account
 4. Copy API key to backend `.env`
@@ -137,7 +137,7 @@ npm list --depth=0
 
 #### ✅ Services
 
-1. **NewsAPI Service** (`backend/src/services/newsapi.service.js`)
+1. **GNews Service** (`backend/src/services/gnews.service.js`)
    - Fetch top headlines
    - Search articles
    - Filter by category
@@ -146,7 +146,7 @@ npm list --depth=0
 2. **OpenRouter Service** (`backend/src/services/openrouter.service.js`)
    - AI summary generation
    - Batch processing
-   - Fallback summaries
+   - Rejects copied or unavailable output; the article remains visible without an AI summary
    - Rate limit handling
 
 #### ✅ API Controllers
@@ -231,10 +231,10 @@ Invoke-WebRequest -Uri http://localhost:5000/api/auth/register `
 
 - Solution: Change PORT in `.env` to 5001 or another available port
 
-**Issue: NewsAPI returns 401**
+**Issue: GNews returns 401**
 
 - Solution: Verify API key is correct in `.env`
-- Solution: Check if key is active at newsapi.org
+- Solution: Check if key is active at gnews.io
 
 ---
 

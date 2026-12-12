@@ -59,6 +59,15 @@ export default function DashboardPage() {
     }
   );
 
+  // Articles render from the feed query before the separate summary query completes.
+  const articleIds = debouncedSearch ? [] : (newsData?.data?.articles || [])
+    .map((article) => article.articleId).filter(Boolean);
+  const { data: summaries } = useQuery(
+    ["news-summaries", articleIds],
+    async () => (await newsAPI.getSummary({ articleIds })).data.data.summaries,
+    { enabled: articleIds.length > 0, retry: false },
+  );
+
   // Fetch favorites if authenticated
   const { data: favoritesData } = useQuery(
     ["favorites"],
@@ -194,7 +203,7 @@ export default function DashboardPage() {
               {newsData?.data?.articles?.map((article, index) => (
                 <NewsCard
                   key={article.articleId || index}
-                  article={article}
+                  article={{ ...article, summary: summaries?.[article.articleId] }}
                   onFavoriteToggle={handleFavoriteToggle}
                   isFavorited={isFavorited(article.articleId)}
                 />

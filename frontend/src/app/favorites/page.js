@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "react-query";
 import { userAPI } from "@/lib/api";
@@ -13,14 +13,28 @@ import toast from "react-hot-toast";
 export default function FavoritesPage() {
   const router = useRouter();
   const { isAuthenticated } = useAuthStore();
+  const [authReady, setAuthReady] = useState(false);
   const { favorites, setFavorites, removeFavorite } = useNewsStore();
 
+  // Wait for browser auth storage before treating the initial state as signed out.
   useEffect(() => {
-    if (!isAuthenticated) {
+    const authPersistence = useAuthStore.persist;
+    if (!authPersistence) {
+      setAuthReady(true);
+      return;
+    }
+
+    const unsubscribe = authPersistence.onFinishHydration(() => setAuthReady(true));
+    setAuthReady(authPersistence.hasHydrated());
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (authReady && !isAuthenticated) {
       toast.error("Please sign in to view favorites");
       router.push("/auth/login");
     }
-  }, [isAuthenticated, router]);
+  }, [authReady, isAuthenticated, router]);
 
   const { isLoading } = useQuery(
     ["favorites"],
@@ -29,7 +43,7 @@ export default function FavoritesPage() {
       return response.data;
     },
     {
-      enabled: isAuthenticated,
+      enabled: authReady && isAuthenticated,
       onSuccess: (data) => {
         setFavorites(data.data?.favorites || []);
       },
@@ -47,7 +61,7 @@ export default function FavoritesPage() {
     }
   };
 
-  if (!isAuthenticated) {
+  if (!authReady || !isAuthenticated) {
     return null;
   }
 

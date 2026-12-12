@@ -44,9 +44,9 @@ You'll need three free API keys. Don't worry - they're all quick to get!
 7. Copy the connection string
 8. Replace `<password>` in the connection string with your actual password
 
-#### NewsAPI (News Content)
+#### GNews (News Content)
 
-1. Visit https://newsapi.org
+1. Visit https://gnews.io
 2. Click "Get API Key"
 3. Sign up - it's free for development
 4. Copy your API key
@@ -79,8 +79,8 @@ MONGODB_URI=mongodb+srv://youruser:yourpassword@cluster.mongodb.net/insightboard
 JWT_SECRET=your-super-secret-random-string-here
 JWT_EXPIRE=7d
 
-# Add your NewsAPI key
-NEWS_API_KEY=your_newsapi_key_here
+# Add your GNews key
+GNEWS_API_KEY=your_gnews_key_here
 
 # Add your OpenRouter key
 OPENROUTER_API_KEY=your_openrouter_key_here
@@ -181,12 +181,12 @@ Check out `docs/DEVELOPMENT_GUIDE.md` for more detailed instructions on building
 **Solution:**
 Change the `PORT` in `backend/.env` to something else like 5001. Just remember to also update `NEXT_PUBLIC_API_URL` in `frontend/.env.local` to match!
 
-**Error: "NewsAPI 401 Unauthorized"**
+**Error: "GNews 401 Unauthorized"**
 
 ```
 Solution:
-1. Verify NEWS_API_KEY in .env is correct
-2. Check key is active at newsapi.org
+1. Verify GNEWS_API_KEY in .env is correct
+2. Check key is active at gnews.io
 3. Free tier has 100 requests/day limit
 ```
 
@@ -213,13 +213,13 @@ Solution:
 
 **Slow API responses:**
 
-- First request to NewsAPI can be slow
+- First request to GNews can be slow
 - OpenRouter AI summaries take 2-5 seconds
 - This is normal for free tiers
 
 **No news showing:**
 
-- Check NewsAPI key has available requests
+- Check GNews key has available requests
 - Try different category
 - Check browser console for errors
 

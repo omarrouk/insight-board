@@ -9,7 +9,7 @@
 ## ✨ Features
 
 - **Real-time News Feeds** - Get the latest headlines as they happen
-- **AI Summaries** - Quick, digestible article summaries powered by AI
+- **AI Summaries** - Rephrased summaries load automatically after the dashboard feed appears, for guests and signed-in users. If no usable summary is available, the article stays visible without a summary.
 - **Smart Filtering** - Browse by categories like Tech, Science, Business, and more
 - **Personal Collections** - Save your favorite articles for later reading
 - **Quick Search** - Find exactly what you're looking for
@@ -30,7 +30,7 @@
                      │   External  │
                      │     APIs    │
                      ├─────────────┤
-                     │  NewsAPI    │
+                     │   GNews     │
                      │ OpenRouter  │
                      └─────────────┘
 ```
@@ -68,7 +68,7 @@ inshight-board/
 - Node.js >= 18.0.0
 - npm or yarn
 - MongoDB Atlas account
-- NewsAPI key
+- GNews key
 - OpenRouter API key
 
 ### Installation
@@ -112,7 +112,7 @@ inshight-board/
 PORT=5000
 MONGODB_URI=your_mongodb_atlas_connection_string
 JWT_SECRET=generate_a_strong_random_secret
-NEWS_API_KEY=get_from_newsapi_org
+GNEWS_API_KEY=get_from_gnews_io
 OPENROUTER_API_KEY=get_from_openrouter_ai
 NODE_ENV=development
 CORS_ORIGIN=http://localhost:3000
@@ -135,15 +135,17 @@ Check out the `/docs` folder for detailed guides:
 
 ## 🧪 Testing
 
-```bash
-# Run backend tests
-cd backend
-npm test
+From the repository root:
 
-# Run frontend tests
-cd frontend
-npm test
+```bash
+npm --prefix backend ci
+npm --prefix backend test
 ```
+
+The backend regression tests cover the news feed, category and search routes,
+including pagination and invalid requests. They use local fixtures in place of
+GNews, MongoDB and OpenRouter. No API keys, database connection or separately
+running server are required. The frontend does not currently have a test script.
 
 ## � Deployment
 
@@ -175,7 +177,8 @@ See `/docs/DEPLOYMENT.md` for detailed instructions.
 
 **External Services:**
 
-- NewsAPI for news aggregation
+- GNews for news aggregation
+  - The news API supports `page` and `limit` for headlines, categories, and search. It defaults to 10 articles per page; higher limits depend on your GNews plan. See the [API reference](docs/API_REFERENCE.md).
 - OpenRouter for AI summaries
 - MongoDB Atlas for database
 - Vercel for frontend hosting
@@ -217,7 +220,7 @@ Omar Rouk
 
 ## 🙏 Acknowledgments
 
-- NewsAPI for news data
+- GNews for news data
 - OpenRouter for AI capabilities
 - The open-source community
 

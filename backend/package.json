@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "test": "jest --coverage",
     "lint": "eslint .",
-    "format": "prettier --write \"**/*.js\""
+    "format": "prettier --write \"**/*.js\"",
+    "build": "node --check server.js"
   },
   "keywords": [
     "express",

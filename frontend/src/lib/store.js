@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { userAPI } from "./api";
 
+export const useAuthStore = create(
   persist(
     (set, get) => ({
       user: null,

@@ -5,7 +5,7 @@ The Express.js API server that powers InsightBoard - handling authentication, ne
 ## What's Inside
 
 - **JWT Authentication** - Secure user login and registration
-- **News Aggregation** - Fresh content from NewsAPI
+- **News Aggregation** - Fresh content from GNews
 - **AI Summaries** - Smart article summaries via OpenRouter
 - **User Features** - Favorites, preferences, and profiles
 - **MongoDB Storage** - All your data safely stored
@@ -51,7 +51,7 @@ npm start
 - `GET /api/news` - Get latest news
 - `GET /api/news/search?q=query` - Search for articles
 - `GET /api/news/categories/:category` - Filter by category
-- `POST /api/news/summary` - Generate an AI summary
+- `POST /api/news/summary` - Load summaries by article ID for articles recently fetched by the news feed
 
 ### User Management
 

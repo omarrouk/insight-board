@@ -11,13 +11,14 @@ class GNewsService {
    */
   async getTopHeadlines(options = {}) {
     try {
-      const { category, country = "us", pageSize = 20, page = 1 } = options;
+      const { category, country = "us", pageSize = 10, page = 1 } = options;
 
       const params = {
         apikey: this.apiKey,
         lang: "en",
         country,
         max: pageSize,
+        page,
       };
 
       if (category) {
@@ -53,12 +54,13 @@ class GNewsService {
    */
   async searchArticles(query, options = {}) {
     try {
-      const { pageSize = 20, page = 1, sortBy = "publishedAt" } = options;
+      const { pageSize = 10, page = 1, sortBy = "publishedAt" } = options;
 
       const params = {
         apikey: this.apiKey,
         q: query,
         max: pageSize,
+        page,
         lang: "en",
         sortby: sortBy,
       };

@@ -46,6 +46,11 @@ const articleSchema = new mongoose.Schema(
       default: null,
     },
     summaryGeneratedAt: Date,
+    aiSummary: {
+      text: String,
+      version: String,
+      sourceHash: String,
+    },
     metadata: {
       fetchedAt: {
         type: Date,

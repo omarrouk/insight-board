@@ -214,12 +214,12 @@ Fetch news articles with optional filtering.
 
 - `category` (optional): Filter by category
 - `page` (optional): Page number (default: 1)
-- `limit` (optional): Results per page (default: 20, max: 100)
+- `limit` (optional): Results per page (default: 10). Use a positive integer within your GNews plan's limit: 10 on Free, up to 100 on paid plans. Keep `limit` fixed when requesting later pages. GNews pagination stops at 1,000 articles.
 
 **Example:**
 
 ```
-GET /api/news?category=technology&page=1&limit=20
+GET /api/news?category=technology&page=1&limit=10
 ```
 
 **Response (200):**
@@ -227,7 +227,7 @@ GET /api/news?category=technology&page=1&limit=20
 ```json
 {
   "status": "success",
-  "results": 20,
+  "results": 10,
   "totalResults": 150,
   "page": 1,
   "data": {
@@ -244,8 +244,7 @@ GET /api/news?category=technology&page=1&limit=20
         "url": "https://example.com/article",
         "urlToImage": "https://example.com/image.jpg",
         "publishedAt": "2025-10-31T10:00:00Z",
-        "content": "Full article content...",
-        "summary": "AI researchers have developed a new model that significantly improves natural language understanding..."
+        "content": "Article excerpt..."
       }
     ]
   }
@@ -265,8 +264,7 @@ Search for news articles by keyword.
 **Query Parameters:**
 
 - `q` (required): Search query
-- `page` (optional): Page number
-- `limit` (optional): Results per page
+- `page`, `limit` (same as Get News)
 
 **Example:**
 
@@ -297,7 +295,7 @@ Get news articles from specific category.
 **Example:**
 
 ```
-GET /api/news/categories/technology?page=1&limit=20
+GET /api/news/categories/technology?page=2&limit=10
 ```
 
 **Response:** Same format as Get News
@@ -312,19 +310,16 @@ GET /api/news/categories/technology?page=1&limit=20
 
 #### POST /api/news/summary
 
-Generate AI summary for an article.
+Load summaries for up to 10 article IDs returned by the news feed. This endpoint
+uses server-stored article text, not client-provided prose. It does not call GNews.
+The dashboard requests summaries separately after loading the feed.
 
 **Authentication:** None
 
 **Request Body:**
 
 ```json
-{
-  "articleId": "abc123",
-  "title": "Article Title",
-  "content": "Article content...",
-  "description": "Article description"
-}
+{ "articleIds": ["12345", "67890"] }
 ```
 
 **Response (200):**
@@ -332,12 +327,18 @@ Generate AI summary for an article.
 ```json
 {
   "status": "success",
-  "data": {
-    "summary": "This article discusses...",
-    "cached": false
-  }
+  "data": { "summaries": { "12345": "A rephrased summary." } }
 }
 ```
+
+IDs without a usable summary are omitted. This includes missing stored text,
+provider failure, detected copying, and exhausted generation capacity. Descriptions
+are never returned as substitute summaries. Old unversioned cached summaries are
+left untouched and ignored. Current summaries are reused when the article text
+and summary version still match. This adds a separate 12-request-per-minute IP
+limit, plus at most 20 new provider calls per minute and two simultaneous calls
+per server process. These limits are not shared across replicas. A batch over
+the IP limit returns HTTP 429.
 
 ---
 

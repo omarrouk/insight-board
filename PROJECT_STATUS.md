@@ -26,7 +26,7 @@ Everything's structured using industry best practices, so you've got a solid fou
 Your API server is ready to go with:
 
 - **Secure Authentication** - JWT-based login system with password hashing
-- **News Integration** - Connects to NewsAPI for fresh content
+- **News Integration** - Connects to GNews for fresh content
 - **AI Summaries** - Uses OpenRouter to generate article summaries
 - **User Management** - Handle user profiles, favorites, and preferences
 - **Security Features** - Rate limiting, CORS, input validation, and more
@@ -126,7 +126,7 @@ Default values work for local development!
    - Get connection string
    - Add to backend `.env`
 
-2. **NewsAPI** (Free): https://newsapi.org
+2. **GNews** (Free): https://gnews.io
 
    - Register account
    - Get API key
@@ -191,10 +191,10 @@ You should see the landing page!
 - Make sure you ran `npm install` in frontend folder
 - Check for any error messages
 
-**NewsAPI not working?**
+**GNews not working?**
 
 - Verify API key in `.env`
-- Check if key is active at newsapi.org
+- Check if key is active at gnews.io
 - Free tier has rate limits
 
 ---
