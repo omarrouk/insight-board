@@ -332,8 +332,12 @@ The dashboard requests summaries separately after loading the feed.
 ```
 
 IDs without a usable summary are omitted. This includes missing stored text,
-provider failure, detected copying, and exhausted generation capacity. Descriptions
-are never returned as substitute summaries. Old unversioned cached summaries are
+provider failure, detected copying, exhausted generation capacity, and work not
+ready within the 12-second summary batch budget. The budget includes loading
+stored articles and waiting for summaries. Already available summaries can be
+returned as a partial result; no new provider call starts for the batch after
+its budget expires. A provider call already running can finish and populate the
+cache. Descriptions are never returned as substitute summaries. Old unversioned cached summaries are
 left untouched and ignored. Current summaries are reused when the article text
 and summary version still match. This adds a separate 12-request-per-minute IP
 limit, plus at most 20 new provider calls per minute and two simultaneous calls

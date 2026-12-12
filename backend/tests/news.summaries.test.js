@@ -22,6 +22,7 @@ const providerResponse = (text) => ({ data: { choices: [{ message: { content: te
 let article;
 let batchLog;
 let clock;
+let timeoutSpy;
 let testTime = Date.now();
 const diagnostics = () => batchLog.mock.calls.map(([line]) => JSON.parse(line));
 
@@ -43,6 +44,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  timeoutSpy?.mockRestore();
+  timeoutSpy = undefined;
   batchLog.mockRestore();
   clock.mockRestore();
 });
@@ -172,4 +175,70 @@ test("a cache write failure does not remove a valid summary from the response", 
   expect(diagnostics()).toEqual([
     { event: "news_summary_batch", requested: 1, reasons: { generated_cache_write_failed: 1 }, providerStatuses: {} },
   ]);
+});
+
+function controlBatchDeadline() {
+  const realSetTimeout = global.setTimeout;
+  let expire;
+  const armed = new Promise((resolve) => {
+    timeoutSpy = jest.spyOn(global, "setTimeout").mockImplementation((callback, ms, ...args) => {
+      if (ms === 12_000) {
+        expire = () => callback(...args);
+        resolve();
+      }
+      return realSetTimeout(callback, ms, ...args);
+    });
+  });
+  return async () => {
+    await armed;
+    expire();
+  };
+}
+
+test("batch deadline returns ready generation and later cached articles before stalled work", async () => {
+  await feed();
+  const cachedArticle = { ...article, articleId: "42" };
+  Article.find.mockResolvedValueOnce([cachedArticle]);
+  await batch({ articleIds: ["42"] }).expect(200);
+  // The cache-write fixture above saved the valid cache data on the staged article.
+  cachedArticle.aiSummary = article.aiSummary;
+  delete article.aiSummary;
+  const stalled = { ...article, articleId: "43" };
+  const skipped = { ...article, articleId: "44" };
+  Article.find.mockResolvedValueOnce([article, stalled, skipped, cachedArticle]);
+  let providerStarted, finishProvider, finishedCache;
+  const started = new Promise((resolve) => { providerStarted = resolve; });
+  const cachedLater = new Promise((resolve) => { finishedCache = resolve; });
+  axios.post.mockResolvedValueOnce(providerResponse(generated));
+  axios.post.mockImplementationOnce(() => new Promise((resolve) => {
+    finishProvider = () => resolve(providerResponse(generated));
+    providerStarted();
+  }));
+  Article.updateOne.mockImplementation(async ({ articleId }) => {
+    if (articleId === "43") finishedCache();
+  });
+  const expire = controlBatchDeadline();
+  const response = batch({ articleIds: [article.articleId, "43", "44", "42"] }).expect(200).then((res) => res.body);
+  await started;
+  await expire();
+  expect((await response).data.summaries).toEqual({ [article.articleId]: generated, 42: generated });
+  expect(diagnostics().at(-1)).toMatchObject({ reasons: { generated: 1, cache_hit: 1, batch_deadline: 2 } });
+  finishProvider();
+  await cachedLater;
+  await new Promise(setImmediate);
+  expect(axios.post).toHaveBeenCalledTimes(3); // Cache seed, finished article, stalled article; never the skipped article.
+});
+
+test("batch deadline also bounds the database read and never starts late provider work", async () => {
+  await feed();
+  let finishRead;
+  Article.find.mockImplementationOnce(() => new Promise((resolve) => { finishRead = () => resolve([article]); }));
+  const expire = controlBatchDeadline();
+  const response = batch({ articleIds: [article.articleId] }).expect(200).then((res) => res.body);
+  await expire();
+  expect((await response).data.summaries).toEqual({});
+  expect(diagnostics().at(-1)).toMatchObject({ reasons: { batch_deadline: 1 } });
+  finishRead();
+  await new Promise(setImmediate);
+  expect(axios.post).not.toHaveBeenCalled();
 });

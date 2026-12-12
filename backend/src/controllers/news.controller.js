@@ -1,3 +1,4 @@
+const { performance } = require("node:perf_hooks");
 const Article = require("../models/Article.model");
 const gnewsService = require("../services/gnews.service");
 const articleSummaries = require("../services/article-summaries.service");
@@ -131,8 +132,12 @@ exports.getByCategory = async (req, res, next) => {
   }
 };
 
+const SUMMARY_BATCH_BUDGET_MS = 12_000;
+const BATCH_EXPIRED = Symbol("summary batch expired");
+
 /** Public batch: accepts only IDs, and summarizes saved provider text. */
 exports.getArticleSummaries = async (req, res, next) => {
+  let timer;
   try {
     const { articleIds } = req.body || {};
     if (!Array.isArray(articleIds) || articleIds.length < 1 || articleIds.length > 10 ||
@@ -140,21 +145,52 @@ exports.getArticleSummaries = async (req, res, next) => {
       return res.status(400).json({ status: "error", message: "Provide 1 to 10 article IDs" });
     }
     const ids = [...new Set(articleIds)];
-    const articles = await Article.find({ articleId: { $in: ids } });
+    const deadline = performance.now() + SUMMARY_BATCH_BUDGET_MS;
+    const expired = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(BATCH_EXPIRED), SUMMARY_BATCH_BUDGET_MS);
+    });
     const summaries = {};
     const reasons = {};
     const providerStatuses = {};
-    const missing = ids.length - articles.length;
-    if (missing > 0) reasons.article_not_staged = missing;
-    for (const article of articles) {
-      const { text, reason, status } = await articleSummaries.get(article);
-      if (text) summaries[article.articleId] = text;
-      reasons[reason] = (reasons[reason] || 0) + 1;
-      if (status !== undefined) providerStatuses[status] = (providerStatuses[status] || 0) + 1;
+    const articles = await Promise.race([expired, Article.find({ articleId: { $in: ids } })]);
+    if (articles === BATCH_EXPIRED || performance.now() >= deadline) {
+      reasons.batch_deadline = ids.length;
+    } else {
+      const missing = ids.length - articles.length;
+      if (missing > 0) reasons.article_not_staged = missing;
+      const uncached = [];
+      // Collect all ready summaries before waiting on any new generation.
+      for (const article of articles) {
+        const text = articleSummaries.getCached(article);
+        if (text) {
+          summaries[article.articleId] = text;
+          reasons.cache_hit = (reasons.cache_hit || 0) + 1;
+        } else {
+          uncached.push(article);
+        }
+      }
+      for (let i = 0; i < uncached.length; i += 1) {
+        if (performance.now() >= deadline) {
+          reasons.batch_deadline = uncached.length - i;
+          break;
+        }
+        const article = uncached[i];
+        const outcome = await Promise.race([expired, articleSummaries.get(article, deadline)]);
+        if (outcome === BATCH_EXPIRED || outcome.reason === "batch_deadline" || performance.now() >= deadline) {
+          reasons.batch_deadline = uncached.length - i;
+          break;
+        }
+        const { text, reason, status } = outcome;
+        if (text) summaries[article.articleId] = text;
+        reasons[reason] = (reasons[reason] || 0) + 1;
+        if (status !== undefined) providerStatuses[status] = (providerStatuses[status] || 0) + 1;
+      }
     }
     console.info(JSON.stringify({ event: "news_summary_batch", requested: ids.length, reasons, providerStatuses }));
     res.json({ status: "success", data: { summaries } });
   } catch (error) {
     next(error);
+  } finally {
+    clearTimeout(timer);
   }
 };
