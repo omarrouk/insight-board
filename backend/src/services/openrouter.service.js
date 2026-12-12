@@ -21,7 +21,7 @@ class OpenRouterService {
             content: article.content?.slice(0, 1500),
           }) },
         ],
-        max_tokens: 150,
+        max_tokens: 512,
         temperature: 0.3,
       }, {
         headers: {
