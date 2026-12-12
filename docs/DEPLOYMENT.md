@@ -84,7 +84,7 @@ Click on **"Advanced"** and add these environment variables:
 | `JWT_SECRET`         | A strong random string (use a password generator!)                    |
 | `JWT_EXPIRE`         | `7d`                                                                  |
 | `GNEWS_API_KEY`       | Your GNews key                                                      |
-| `OPENROUTER_API_KEY` | Your OpenRouter key                                                   |
+| `OPENROUTER_API_KEY` | Your existing OpenRouter key. Summaries use `openrouter/free`, with no paid fallback. |
 | `CORS_ORIGIN`        | Leave as `*` for now (we'll update this after deploying the frontend) |
 
 ### Deploy!

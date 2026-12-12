@@ -4,7 +4,8 @@ class OpenRouterService {
   constructor() {
     this.apiKey = process.env.OPENROUTER_API_KEY;
     this.baseURL = "https://openrouter.ai/api/v1";
-    this.model = "meta-llama/llama-3.1-8b-instruct:free";
+    // Route only to free models instead of depending on one provider's availability.
+    this.model = "openrouter/free";
   }
 
   async generateSummary(article) {

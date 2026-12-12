@@ -47,6 +47,12 @@ test("feed returns without AI; public ID batch uses saved provider text and reus
   const payload = { articleIds: [id], description: "Client supplied text" };
   const result = await batch(payload).expect(200);
   expect(result.body.data.summaries).toEqual({ [id]: generated });
+  expect(axios.post).toHaveBeenCalledWith(
+    "https://openrouter.ai/api/v1/chat/completions",
+    expect.objectContaining({ model: "openrouter/free" }),
+    expect.objectContaining({ headers: expect.objectContaining({ Authorization: "Bearer fixture-only" }) }),
+  );
+  expect(axios.post.mock.calls[0][1]).not.toHaveProperty("models");
   expect(JSON.parse(axios.post.mock.calls[0][1].messages[1].content).description).toBe(description);
   expect(article.summary).toBe(description);
   expect(article.aiSummary.version).toBe("rephrased-v1");

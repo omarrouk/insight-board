@@ -144,10 +144,9 @@ npm list --depth=0
    - Article formatting
 
 2. **OpenRouter Service** (`backend/src/services/openrouter.service.js`)
-   - AI summary generation
-   - Batch processing
+   - Generates summaries through `openrouter/free` using the existing `OPENROUTER_API_KEY`
+   - Does not fall back to paid models
    - Rejects copied or unavailable output; the article remains visible without an AI summary
-   - Rate limit handling
 
 #### ✅ API Controllers
 
