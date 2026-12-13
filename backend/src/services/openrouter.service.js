@@ -4,8 +4,7 @@ class OpenRouterService {
   constructor() {
     this.apiKey = process.env.OPENROUTER_API_KEY;
     this.baseURL = "https://openrouter.ai/api/v1";
-    // Route only to free models instead of depending on one provider's availability.
-    this.model = "openrouter/free";
+    this.model = "nvidia/nemotron-3.5-lightning:free";
   }
 
   async generateSummary(article) {
@@ -21,6 +20,7 @@ class OpenRouterService {
             content: article.content?.slice(0, 1500),
           }) },
         ],
+        reasoning: { enabled: false },
         max_tokens: 512,
         temperature: 0.3,
       }, {

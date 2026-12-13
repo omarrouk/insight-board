@@ -65,8 +65,16 @@ test("feed returns without AI; public ID batch uses saved provider text and reus
   expect(result.body.data.summaries).toEqual({ [id]: generated });
   expect(axios.post).toHaveBeenCalledWith(
     "https://openrouter.ai/api/v1/chat/completions",
-    expect.objectContaining({ model: "openrouter/free", max_tokens: 512 }),
-    expect.objectContaining({ headers: expect.objectContaining({ Authorization: "Bearer fixture-only" }) }),
+    expect.objectContaining({
+      model: "nvidia/nemotron-3.5-lightning:free",
+      reasoning: { enabled: false },
+      max_tokens: 512,
+      temperature: 0.3,
+    }),
+    expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: "Bearer fixture-only" }),
+      timeout: 8000,
+    }),
   );
   expect(axios.post.mock.calls[0][1]).not.toHaveProperty("models");
   expect(JSON.parse(axios.post.mock.calls[0][1].messages[1].content).description).toBe(description);
