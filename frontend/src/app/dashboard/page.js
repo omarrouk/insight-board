@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useQuery } from "react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { newsAPI, userAPI } from "@/lib/api";
-import { useAuthStore, useNewsStore } from "@/lib/store";
+import { useAuthReady, useAuthStore } from "@/lib/store";
 import Header from "@/components/Header";
 import NewsCard from "@/components/NewsCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -24,8 +24,10 @@ const CATEGORIES = [
 ];
 
 export default function DashboardPage() {
-  const { isAuthenticated } = useAuthStore();
-  const { favorites, setFavorites } = useNewsStore();
+  const { isAuthenticated, user, token } = useAuthStore();
+  const authReady = useAuthReady();
+  const queryClient = useQueryClient();
+  const favoriteKey = ["account", user?.id, "favorites"];
   const [selectedCategory, setSelectedCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -50,23 +52,19 @@ export default function DashboardPage() {
     isLoading,
     error,
     refetch,
-  } = useQuery(
-    ["news", selectedCategory, debouncedSearch, page],
-    async () => {
+  } = useQuery({
+    queryKey: ["news", selectedCategory, debouncedSearch, page],
+    queryFn: async ({ signal }) => {
       if (debouncedSearch) {
-        const response = await newsAPI.searchNews(debouncedSearch, { page, limit: PAGE_SIZE });
+        const response = await newsAPI.searchNews(debouncedSearch, { page, limit: PAGE_SIZE }, signal);
         return response.data;
       } else {
         const params = { page, limit: PAGE_SIZE, ...(selectedCategory ? { category: selectedCategory } : {}) };
-        const response = await newsAPI.getNews(params);
+        const response = await newsAPI.getNews(params, signal);
         return response.data;
       }
     },
-    {
-      staleTime: 5 * 60 * 1000, // 5 minutes
-      retry: 1,
-    }
-  );
+  });
 
   const articles = newsData?.data?.articles || [];
   const totalResults = newsData?.totalResults;
@@ -80,20 +78,11 @@ export default function DashboardPage() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  // Fetch favorites if authenticated
-  useQuery(
-    ["favorites"],
-    async () => {
-      const response = await userAPI.getFavorites();
-      return response.data;
-    },
-    {
-      enabled: isAuthenticated,
-      onSuccess: (data) => {
-        setFavorites(data.data?.favorites || []);
-      },
-    }
-  );
+  const { data: favorites = [] } = useQuery({
+    queryKey: favoriteKey,
+    queryFn: async ({ signal }) => (await userAPI.getFavorites(signal)).data.data.favorites,
+    enabled: authReady && isAuthenticated && Boolean(user?.id),
+  });
 
   const handleFavoriteToggle = async (article) => {
     if (!isAuthenticated) {
@@ -107,10 +96,9 @@ export default function DashboardPage() {
 
     try {
       if (isFavorited) {
-        await userAPI.removeFavorite(article.articleId);
-        setFavorites(
-          favorites.filter((fav) => fav.articleId !== article.articleId)
-        );
+        const response = await userAPI.removeFavorite(article.articleId);
+        if (useAuthStore.getState().token !== token) return;
+        queryClient.setQueryData(favoriteKey, response.data.data.favorites);
         toast.success("Removed from favorites");
       } else {
         const favoriteData = {
@@ -119,13 +107,14 @@ export default function DashboardPage() {
           url: article.url,
           source: article.source?.name || "Unknown",
         };
-        await userAPI.addFavorite(favoriteData);
-        setFavorites([...favorites, favoriteData]);
+        const response = await userAPI.addFavorite(favoriteData);
+        if (useAuthStore.getState().token !== token) return;
+        queryClient.setQueryData(favoriteKey, response.data.data.favorites);
         toast.success("Added to favorites");
       }
-    } catch (error) {
+      queryClient.invalidateQueries({ queryKey: ["account", user.id, "profile"] });
+    } catch {
       toast.error("Failed to update favorites");
-      console.error("Favorite toggle error:", error);
     }
   };
 

@@ -18,39 +18,32 @@ const validate = (req, res, next) => {
   next();
 };
 
-/**
- * Registration validation rules
- */
-const registerValidation = [
-  body("name")
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage("Name must be between 2 and 50 characters"),
-  body("email")
-    .trim()
-    .isEmail()
-    .withMessage("Please provide a valid email")
-    .normalizeEmail(),
-  body("password")
-    .isLength({ min: 6 })
-    .withMessage("Password must be at least 6 characters")
-    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/)
-    .withMessage(
-      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
-    ),
+const nameRule = () => body("name")
+  .isString().bail().trim().isLength({ min: 2, max: 50 })
+  .withMessage("Name must be between 2 and 50 characters");
+
+const emailRule = () => body("email")
+  .isString().bail().trim().isEmail()
+  .withMessage("Please provide a valid email").bail().normalizeEmail();
+
+const newPasswordRule = (field) => body(field)
+  .isString().bail()
+  .isLength({ min: 6 }).withMessage("Password must be at least 6 characters").bail()
+  .custom((value) => Buffer.byteLength(value, "utf8") <= 72)
+  .withMessage("Password must be no more than 72 bytes")
+  .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/)
+  .withMessage("Password must contain at least one uppercase letter, one lowercase letter, and one number");
+
+const registerValidation = [nameRule(), emailRule(), newPasswordRule("password"), validate];
+const profileValidation = [nameRule().optional(), emailRule().optional(), validate];
+const passwordChangeValidation = [
+  body("currentPassword").isString().bail().notEmpty().withMessage("Current password is required"),
+  newPasswordRule("newPassword"),
   validate,
 ];
-
-/**
- * Login validation rules
- */
 const loginValidation = [
-  body("email")
-    .trim()
-    .isEmail()
-    .withMessage("Please provide a valid email")
-    .normalizeEmail(),
-  body("password").notEmpty().withMessage("Password is required"),
+  emailRule(),
+  body("password").isString().bail().notEmpty().withMessage("Password is required"),
   validate,
 ];
 
@@ -99,6 +92,8 @@ const favoriteValidation = [
 module.exports = {
   registerValidation,
   loginValidation,
+  profileValidation,
+  passwordChangeValidation,
   preferencesValidation,
   favoriteValidation,
 };

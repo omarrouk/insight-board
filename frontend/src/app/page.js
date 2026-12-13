@@ -19,8 +19,7 @@ export default function Home() {
           </h1>
 
           <p className="text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-2xl mx-auto animate-slide-up">
-            Get personalized AI-powered summaries of the latest news in tech,
-            business, and beyond. Never miss what matters.
+            Browse the latest available headlines in tech, business, and beyond. Request AI summaries when you need them.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center animate-slide-up">
@@ -46,10 +45,9 @@ export default function Home() {
             <div className="w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center mb-4">
               <FiTrendingUp className="w-6 h-6 text-primary-600 dark:text-primary-400" />
             </div>
-            <h3 className="text-xl font-semibold mb-2">Real-Time Updates</h3>
+            <h3 className="text-xl font-semibold mb-2">Latest Headlines</h3>
             <p className="text-gray-600 dark:text-gray-400">
-              Access the latest news from trusted sources, updated in real-time
-              across multiple categories.
+              Browse the latest headlines available through GNews across multiple categories.
             </p>
           </div>
 
@@ -62,8 +60,7 @@ export default function Home() {
             </div>
             <h3 className="text-xl font-semibold mb-2">AI Summaries</h3>
             <p className="text-gray-600 dark:text-gray-400">
-              Get concise, intelligent summaries of every article powered by
-              advanced AI technology.
+              Request a short AI summary from a news card when one is available.
             </p>
           </div>
 
@@ -74,10 +71,9 @@ export default function Home() {
             <div className="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center mb-4">
               <FiLayers className="w-6 h-6 text-green-600 dark:text-green-400" />
             </div>
-            <h3 className="text-xl font-semibold mb-2">Personalized Feed</h3>
+            <h3 className="text-xl font-semibold mb-2">Categories and Favorites</h3>
             <p className="text-gray-600 dark:text-gray-400">
-              Customize your experience with favorite topics, saved articles,
-              and tailored preferences.
+              Filter headlines by category and sign in to save favorite articles.
             </p>
           </div>
         </div>

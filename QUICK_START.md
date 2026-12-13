@@ -1,37 +1,31 @@
 # Quick Start Guide
 
-Get InsightBoard up and running on your local machine in under 10 minutes!
+Run InsightBoard on your local machine.
 
 ---
 
 ## What You'll Need
 
-- ✅ Node.js 18 or higher
+- ✅ Node.js 22.13 or newer
 - ✅ npm (comes with Node.js)
 - ✅ A code editor (VS Code is great)
-- ✅ About 10 minutes of your time
 
 ---
 
 ## 🚀 Let's Get Started
 
-### Step 1: Install Dependencies (2 minutes)
+### Step 1: Install Dependencies
 
 Open your terminal in the project folder:
 
 ```bash
-# Install backend packages
-cd backend
-npm install
-
-# Install frontend packages
-cd ../frontend
-npm install
+npm ci
+npm run install:all
 ```
 
-### Step 2: Get Your API Keys (5 minutes)
+### Step 2: Get Your API Keys
 
-You'll need three free API keys. Don't worry - they're all quick to get!
+You need a MongoDB connection string and keys for GNews and OpenRouter.
 
 #### MongoDB Atlas (Your Database)
 
@@ -39,7 +33,7 @@ You'll need three free API keys. Don't worry - they're all quick to get!
 2. Sign up for a free account
 3. Create a new cluster - choose the **FREE M0 tier**
 4. Create a database user (pick a username and password - save these!)
-5. Under Network Access, click "Add IP" and choose "Allow from Anywhere"
+5. Under Network Access, add only the current outbound IP of your development machine
 6. Click "Connect" → "Connect your application"
 7. Copy the connection string
 8. Replace `<password>` in the connection string with your actual password
@@ -57,13 +51,12 @@ You'll need three free API keys. Don't worry - they're all quick to get!
 2. Sign up (you can use Google or GitHub)
 3. Grab your free API key from the dashboard
 
-### Step 3: Configure Your Environment (2 minutes)
+### Step 3: Configure Your Environment
 
 **For the Backend:**
 
 ```bash
-cd backend
-cp .env.example .env
+cp backend/.env.example backend/.env
 ```
 
 Now open the `.env` file and fill in your credentials:
@@ -91,21 +84,19 @@ CORS_ORIGIN=http://localhost:3000
 **For the Frontend:**
 
 ```bash
-cd ../frontend
-cp .env.local.example .env.local
+cp frontend/.env.local.example frontend/.env.local
 ```
 
 The default values should work fine for local development!
 
 ### Step 4: Fire It Up!
 
-Open two terminal windows:
+Open two terminals at the repository root:
 
 **Terminal 1 - Backend:**
 
 ```bash
-cd backend
-npm run dev
+npm run dev:backend
 ```
 
 Wait until you see:
@@ -118,8 +109,7 @@ Wait until you see:
 **Terminal 2 - Frontend:**
 
 ```bash
-cd frontend
-npm run dev
+npm run dev:frontend
 ```
 
 Wait for:
@@ -173,7 +163,7 @@ Check out `docs/DEVELOPMENT_GUIDE.md` for more detailed instructions on building
 
 1. Double-check your connection string in `.env`
 2. Make sure you replaced `<password>` with your actual password
-3. Verify that "0.0.0.0/0" is in your MongoDB Atlas IP whitelist
+3. Verify that MongoDB Atlas Network Access permits the IP of your development machine
 4. Check if your cluster is actually running in MongoDB Atlas
 
 ### "Port 5000 is already in use"
@@ -197,7 +187,7 @@ Solution:
 ```
 Solution:
 cd frontend
-npm install
+npm ci
 ```
 
 **Error: "Cannot connect to API"**
@@ -284,7 +274,7 @@ npm run dev
 
 Common fixes solve 90% of issues:
 
-- Reinstall dependencies: `npm install`
+- Reinstall dependencies: `npm ci`
 - Restart servers
 - Clear browser cache
 - Check .env files

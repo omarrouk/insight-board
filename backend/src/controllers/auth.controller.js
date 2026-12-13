@@ -1,3 +1,4 @@
+const { randomUUID } = require("node:crypto");
 const User = require("../models/User.model");
 const { generateToken } = require("../middleware/auth.middleware");
 
@@ -27,7 +28,7 @@ exports.register = async (req, res, next) => {
     });
 
     // Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.sessionVersion);
 
     res.status(201).json({
       status: "success",
@@ -57,9 +58,9 @@ exports.login = async (req, res, next) => {
     const { email, password } = req.body;
 
     // Check if user exists and get password
-    const user = await User.findOne({ email }).select("+password");
+    const user = await User.findOne({ email }).select("+password +sessionVersion");
 
-    if (!user) {
+    if (!user?.isActive) {
       return res.status(401).json({
         status: "error",
         message: "Invalid email or password",
@@ -81,7 +82,7 @@ exports.login = async (req, res, next) => {
     await user.save();
 
     // Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.sessionVersion);
 
     res.status(200).json({
       status: "success",
@@ -131,13 +132,18 @@ exports.updatePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
 
-    const user = await User.findById(req.user.id).select("+password");
+    const user = await User.findById(req.user.id).select("+password +sessionVersion");
+
+    // The session may have expired while the request was in flight.
+    if (!user?.isActive || user.sessionVersion !== req.user.sessionVersion) {
+      return res.status(401).json({ status: "error", message: "Please sign in again" });
+    }
 
     // Check current password
     const isPasswordValid = await user.comparePassword(currentPassword);
 
     if (!isPasswordValid) {
-      return res.status(401).json({
+      return res.status(400).json({
         status: "error",
         message: "Current password is incorrect",
       });
@@ -145,10 +151,11 @@ exports.updatePassword = async (req, res, next) => {
 
     // Update password
     user.password = newPassword;
+    user.sessionVersion = randomUUID();
     await user.save();
 
     // Generate new token
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.sessionVersion);
 
     res.status(200).json({
       status: "success",

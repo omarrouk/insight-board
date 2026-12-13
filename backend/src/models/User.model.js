@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
+const isEmail = require("validator/lib/isEmail");
 
 const userSchema = new mongoose.Schema(
   {
@@ -16,10 +17,7 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [
-        /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/,
-        "Please provide a valid email",
-      ],
+      validate: [isEmail, "Please provide a valid email"],
     },
     password: {
       type: String,
@@ -68,6 +66,10 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    sessionVersion: {
+      type: String,
+      select: false,
+    },
     lastLogin: {
       type: Date,
     },
@@ -80,18 +82,9 @@ const userSchema = new mongoose.Schema(
 );
 
 // Hash password before saving
-userSchema.pre("save", async function (next) {
-  // Only hash if password is modified
-  if (!this.isModified("password")) {
-    return next();
-  }
-
-  try {
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-  } catch (error) {
-    next(error);
+userSchema.pre("save", async function () {
+  if (this.isModified("password")) {
+    this.password = await bcrypt.hash(this.password, 10);
   }
 });
 
@@ -104,6 +97,7 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 userSchema.methods.toJSON = function () {
   const user = this.toObject();
   delete user.password;
+  delete user.sessionVersion;
   delete user.__v;
   return user;
 };

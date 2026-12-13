@@ -50,7 +50,7 @@ export default function RegisterPage() {
       newErrors.password = "Password is required";
     } else if (!isStrongPassword(formData.password)) {
       newErrors.password =
-        "Password must be at least 6 characters with uppercase, lowercase, and number";
+        "Use at least 6 characters and at most 72 bytes, with uppercase, lowercase, and a number";
     }
 
     if (!formData.confirmPassword) {
@@ -100,7 +100,7 @@ export default function RegisterPage() {
     } catch (error) {
       const errorMessage = getErrorMessage(error);
       toast.error(errorMessage);
-      console.error("Registration error:", error);
+
     } finally {
       setLoading(false);
     }

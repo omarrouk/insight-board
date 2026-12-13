@@ -16,7 +16,7 @@ The Express.js API server that powers InsightBoard - handling authentication, ne
 ### 1. Install Dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 2. Set Up Environment

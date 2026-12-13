@@ -15,41 +15,22 @@ This document outlines the complete development process for InsightBoard, broken
 3. ✅ Set up environment variable templates
 4. ✅ Created comprehensive README documentation
 5. ✅ Configured Git ignore patterns
-6. ✅ Added MIT license
+6. The package metadata lists MIT; there is no standalone license file.
 
 ### What You Need To Do:
 
-#### 1. Initialize Git Repository
+#### 1. Install from the repository root
 
-```powershell
-cd c:\Users\OMEN\Desktop\inshight-board
-git init
-git add .
-git commit -m "Initial commit: Project structure and configuration"
+With Node.js 22.13 or newer:
+
+```bash
+npm ci
+npm run install:all
+cp backend/.env.example backend/.env
+cp frontend/.env.local.example frontend/.env.local
 ```
 
-#### 2. Install Backend Dependencies
-
-```powershell
-cd backend
-npm install
-```
-
-#### 3. Install Frontend Dependencies
-
-```powershell
-cd ..\frontend
-npm install
-```
-
-#### 4. Set Up Environment Variables
-
-**Backend (.env):**
-
-```powershell
-cd ..\backend
-cp .env.example .env
-```
+Use `Copy-Item` instead of `cp` on PowerShell if needed.
 
 Then edit `backend\.env` and add:
 
@@ -60,14 +41,7 @@ GNEWS_API_KEY=<your_gnews_key>
 OPENROUTER_API_KEY=<your_openrouter_key>
 ```
 
-**Frontend (.env.local):**
-
-```powershell
-cd ..\frontend
-cp .env.local.example .env.local
-```
-
-Default values should work for local development.
+**Frontend (.env.local):** Default values should work for local development.
 
 #### 5. Get API Keys
 
@@ -91,7 +65,7 @@ Default values should work for local development.
 2. Create free account
 3. Create cluster (M0 Free tier)
 4. Create database user
-5. Whitelist IP: 0.0.0.0/0 (allow all - for development)
+5. Allow only the development machine’s current outbound IP in Atlas Network Access
 6. Get connection string
 7. Replace `<password>` in connection string
 8. Add to backend `.env`
@@ -144,7 +118,7 @@ npm list --depth=0
    - Article formatting
 
 2. **OpenRouter Service** (`backend/src/services/openrouter.service.js`)
-   - Generates summaries through `openrouter/free` using the existing `OPENROUTER_API_KEY`
+   - Generates summaries through `nvidia/nemotron-3.5-lightning:free` with reasoning disabled, using `OPENROUTER_API_KEY`
    - Does not fall back to paid models
    - Rejects copied or unavailable output; the article remains visible without an AI summary
 
@@ -222,7 +196,7 @@ Invoke-WebRequest -Uri http://localhost:5000/api/auth/register `
 
 **Issue: MongoDB connection fails**
 
-- Solution: Check MongoDB Atlas IP whitelist includes 0.0.0.0/0
+- Solution: Check Atlas Network Access permits the actual client or backend egress IP
 - Solution: Verify connection string has correct password
 - Solution: Ensure network allows connections
 
@@ -366,7 +340,7 @@ Let me know when you're ready, and I'll create these pages!
    - Create new Web Service
    - Connect GitHub repository
    - Set root directory: `backend`
-   - Build command: `npm install`
+   - Build command: `npm ci`
    - Start command: `npm start`
    - Add environment variables
    - Deploy

@@ -1,69 +1,39 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User.model");
 
-/**
- * Middleware to protect routes - requires valid JWT token
- */
+const unauthorized = (res) => res.status(401).json({
+  status: "error",
+  message: "Not authorized. Please sign in again.",
+});
+
 const protect = async (req, res, next) => {
+  const token = /^Bearer (\S+)$/i.exec(req.headers.authorization || "")?.[1];
+  if (!token) return unauthorized(res);
+
+  let decoded;
   try {
-    let token;
+    decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+  } catch {
+    return unauthorized(res);
+  }
 
-    // Check for token in Authorization header
-    if (
-      req.headers.authorization &&
-      req.headers.authorization.startsWith("Bearer")
-    ) {
-      token = req.headers.authorization.split(" ")[1];
+  try {
+    const user = await User.findById(decoded.id).select("+sessionVersion");
+    // Accounts that have never changed their password keep their existing sessions.
+    if (!user?.isActive || (decoded.sv ?? null) !== (user.sessionVersion ?? null)) {
+      return unauthorized(res);
     }
-
-    // Check if token exists
-    if (!token) {
-      return res.status(401).json({
-        status: "error",
-        message: "Not authorized to access this route. Please login.",
-      });
-    }
-
-    try {
-      // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      // Get user from token
-      req.user = await User.findById(decoded.id).select("-password");
-
-      if (!req.user) {
-        return res.status(401).json({
-          status: "error",
-          message: "User not found. Token is invalid.",
-        });
-      }
-
-      if (!req.user.isActive) {
-        return res.status(401).json({
-          status: "error",
-          message: "User account is deactivated.",
-        });
-      }
-
-      next();
-    } catch (error) {
-      return res.status(401).json({
-        status: "error",
-        message: "Not authorized. Token is invalid or expired.",
-      });
-    }
+    req.user = user;
+    next();
   } catch (error) {
     next(error);
   }
 };
 
-/**
- * Generate JWT Token
- */
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE || "7d",
-  });
-};
+const generateToken = (id, sessionVersion) => jwt.sign(
+  { id, sv: sessionVersion ?? null },
+  process.env.JWT_SECRET,
+  { algorithm: "HS256", expiresIn: process.env.JWT_EXPIRE || "7d" },
+);
 
 module.exports = { protect, generateToken };

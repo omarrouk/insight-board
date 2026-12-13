@@ -1,7 +1,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { userAPI } from "./api";
+import { useSyncExternalStore } from "react";
 
 export const useAuthStore = create(
   persist(
@@ -10,39 +10,22 @@ export const useAuthStore = create(
       token: null,
       isAuthenticated: false,
 
-      setAuth: async (user, token) => {
+      setAuth: (user, token) => {
         set({ user, token, isAuthenticated: true });
-        if (typeof window !== "undefined") {
-          localStorage.setItem("token", token);
-          localStorage.setItem("user", JSON.stringify(user));
-        }
-        // Fetch favorites from backend after login
-        try {
-          const response = await userAPI.getFavorites();
-          const favorites = response.data?.data?.favorites || [];
-          useNewsStore.getState().setFavorites(favorites);
-        } catch (err) {
-          useNewsStore.getState().setFavorites([]);
-        }
       },
 
       logout: () => {
         set({ user: null, token: null, isAuthenticated: false });
         if (typeof window !== "undefined") {
+          // Remove the legacy duplicate values; Zustand is the source of truth.
           localStorage.removeItem("token");
           localStorage.removeItem("user");
+          useAuthStore.persist.clearStorage();
         }
-        // Clear favorites on logout
-        useNewsStore.getState().setFavorites([]);
       },
 
       updateUser: (userData) => {
-        const currentUser = get().user;
-        const updatedUser = { ...currentUser, ...userData };
-        set({ user: updatedUser });
-        if (typeof window !== "undefined") {
-          localStorage.setItem("user", JSON.stringify(updatedUser));
-        }
+        if (get().user) set({ user: { ...get().user, ...userData } });
       },
     }),
     {
@@ -102,20 +85,13 @@ export const useThemeStore = create(
   ),
 );
 
-export const useNewsStore = create((set) => ({
-  selectedCategory: "general",
-  searchQuery: "",
-  favorites: [],
+function subscribeToHydration(notify) {
+  const persistence = useAuthStore.persist;
+  const offStart = persistence?.onHydrate(notify);
+  const offFinish = persistence?.onFinishHydration(notify);
+  return () => { offStart?.(); offFinish?.(); };
+}
 
-  setCategory: (category) => set({ selectedCategory: category }),
-  setSearchQuery: (query) => set({ searchQuery: query }),
-  setFavorites: (favorites) => set({ favorites }),
-  addFavorite: (article) =>
-    set((state) => ({
-      favorites: [...state.favorites, article],
-    })),
-  removeFavorite: (articleId) =>
-    set((state) => ({
-      favorites: state.favorites.filter((fav) => fav.articleId !== articleId),
-    })),
-}));
+export function useAuthReady() {
+  return useSyncExternalStore(subscribeToHydration, () => useAuthStore.persist?.hasHydrated() ?? true, () => false);
+}

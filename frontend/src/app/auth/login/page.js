@@ -20,6 +20,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
 
   const validateForm = () => {
     const newErrors = {};
@@ -44,6 +45,7 @@ export default function LoginPage() {
       ...prev,
       [name]: value,
     }));
+    setSubmitError("");
     // Clear error when user starts typing
     if (errors[name]) {
       setErrors((prev) => ({
@@ -60,6 +62,7 @@ export default function LoginPage() {
       return;
     }
 
+    setSubmitError("");
     setLoading(true);
 
     try {
@@ -67,14 +70,13 @@ export default function LoginPage() {
 
       if (response.data.status === "success") {
         const { user, token } = response.data.data;
-        await setAuth(user, token); // Now async, fetches favorites
+        setAuth(user, token);
         toast.success("Login successful! Welcome back.");
         router.push("/dashboard");
       }
     } catch (error) {
-      const errorMessage = getErrorMessage(error);
-      toast.error(errorMessage);
-      console.error("Login error:", error);
+      setSubmitError(getErrorMessage(error));
+
     } finally {
       setLoading(false);
     }
@@ -166,6 +168,10 @@ export default function LoginPage() {
               )}
             </div>
 
+            {submitError && (
+              <p role="alert" className="text-sm text-red-700">{submitError}</p>
+            )}
+
             {/* Submit Button */}
             <button
               type="submit"
@@ -194,7 +200,7 @@ export default function LoginPage() {
               </div>
               <div className="relative flex justify-center text-sm">
                 <span className="px-2 bg-white dark:bg-dark-card text-gray-500">
-                  Don't have an account?
+                  Don&apos;t have an account?
                 </span>
               </div>
             </div>

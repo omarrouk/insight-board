@@ -1,13 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  outputFileTracingRoot: __dirname,
+  distDir: process.env.INSIGHTBOARD_BUILD_DIR || ".next",
   images: {
-    domains: [
-      "images.unsplash.com",
-      "via.placeholder.com",
-      "newsapi.org",
-      // Add other image domains as needed
-    ],
     remotePatterns: [
       {
         protocol: "https",

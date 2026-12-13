@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { userAPI } from "@/lib/api";
-import { useAuthStore } from "@/lib/store";
+import { useAuthReady, useAuthStore } from "@/lib/store";
 import Header from "@/components/Header";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { FiUser, FiMail, FiCalendar, FiHeart } from "react-icons/fi";
@@ -12,7 +12,10 @@ import toast from "react-hot-toast";
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, isAuthenticated, updateUser } = useAuthStore();
+  const { user, token, isAuthenticated, updateUser } = useAuthStore();
+  const authReady = useAuthReady();
+  const queryClient = useQueryClient();
+  const profileKey = ["account", user?.id, "profile"];
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -20,29 +23,17 @@ export default function ProfilePage() {
   });
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (authReady && !isAuthenticated) {
       toast.error("Please sign in to view your profile");
       router.push("/auth/login");
     }
-  }, [isAuthenticated, router]);
+  }, [authReady, isAuthenticated, router]);
 
-  const { data: profileData, isLoading } = useQuery(
-    ["profile"],
-    async () => {
-      const response = await userAPI.getProfile();
-      return response.data;
-    },
-    {
-      enabled: isAuthenticated,
-      onSuccess: (data) => {
-        const userData = data.data?.user;
-        setFormData({
-          name: userData?.name || "",
-          email: userData?.email || "",
-        });
-      },
-    }
-  );
+  const { data: userData, isLoading, isError } = useQuery({
+    queryKey: profileKey,
+    queryFn: async ({ signal }) => (await userAPI.getProfile(signal)).data.data.user,
+    enabled: authReady && isAuthenticated && Boolean(user?.id),
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,17 +41,21 @@ export default function ProfilePage() {
     try {
       const response = await userAPI.updateProfile(formData);
       if (response.data.status === "success") {
-        updateUser(response.data.data.user);
+        if (useAuthStore.getState().token !== token) return;
+        const { name, email } = response.data.data.user;
+        await queryClient.cancelQueries({ queryKey: profileKey });
+        if (useAuthStore.getState().token !== token) return;
+        updateUser({ name, email });
+        queryClient.setQueryData(profileKey, (previous) => ({ ...previous, name, email }));
         toast.success("Profile updated successfully");
         setIsEditing(false);
       }
     } catch (error) {
-      toast.error("Failed to update profile");
-      console.error("Profile update error:", error);
+      toast.error(error.response?.data?.errors?.[0]?.message || error.response?.data?.message || "Failed to update profile");
     }
   };
 
-  if (!isAuthenticated) {
+  if (!authReady || !isAuthenticated) {
     return null;
   }
 
@@ -73,7 +68,7 @@ export default function ProfilePage() {
     );
   }
 
-  const userData = profileData?.data?.user;
+  if (isError) return <><Header /><p role="alert">Could not load your profile. Please try again.</p></>;
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-dark-bg">
@@ -215,7 +210,10 @@ export default function ProfilePage() {
           ) : (
             <div className="pt-6">
               <button
-                onClick={() => setIsEditing(true)}
+                onClick={() => {
+                  setFormData({ name: userData?.name || "", email: userData?.email || "" });
+                  setIsEditing(true);
+                }}
                 className="btn-primary"
               >
                 Edit Profile

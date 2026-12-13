@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { userAPI } from "@/lib/api";
-import { useAuthStore, useThemeStore } from "@/lib/store";
+import { useAuthReady, useAuthStore, useThemeStore } from "@/lib/store";
 import Header from "@/components/Header";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { FiSettings, FiSun, FiMoon, FiCheck } from "react-icons/fi";
@@ -22,69 +22,57 @@ const CATEGORIES = [
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { user, isAuthenticated, updateUser } = useAuthStore();
-  const { theme, toggleTheme } = useThemeStore();
-  const [preferences, setPreferences] = useState({
-    categories: [],
-    theme: "light",
-    language: "en",
-  });
+  const { user, token, isAuthenticated, updateUser } = useAuthStore();
+  const authReady = useAuthReady();
+  const { theme, setTheme } = useThemeStore();
+  const queryClient = useQueryClient();
+  const profileKey = ["account", user?.id, "profile"];
+  const [draftCategories, setDraftCategories] = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (authReady && !isAuthenticated) {
       toast.error("Please sign in to access settings");
       router.push("/auth/login");
     }
-  }, [isAuthenticated, router]);
+  }, [authReady, isAuthenticated, router]);
 
-  const { isLoading } = useQuery(
-    ["profile"],
-    async () => {
-      const response = await userAPI.getProfile();
-      return response.data;
-    },
-    {
-      enabled: isAuthenticated,
-      onSuccess: (data) => {
-        const userPrefs = data.data?.user?.preferences;
-        if (userPrefs) {
-          setPreferences({
-            categories: userPrefs.categories || [],
-            theme: userPrefs.theme || "light",
-            language: userPrefs.language || "en",
-          });
-        }
-      },
-    }
-  );
+  const { data: profile, isLoading, isError } = useQuery({
+    queryKey: profileKey,
+    queryFn: async ({ signal }) => (await userAPI.getProfile(signal)).data.data.user,
+    enabled: authReady && isAuthenticated && Boolean(user?.id),
+  });
+  const categories = draftCategories ?? profile?.preferences?.categories ?? [];
 
   const handleCategoryToggle = (category) => {
-    setPreferences((prev) => {
-      const categories = prev.categories.includes(category)
-        ? prev.categories.filter((c) => c !== category)
-        : [...prev.categories, category];
-      return { ...prev, categories };
+    setDraftCategories((previous) => {
+      const current = previous ?? categories;
+      return current.includes(category) ? current.filter((c) => c !== category) : [...current, category];
     });
   };
 
   const handleSave = async () => {
     setLoading(true);
     try {
-      const response = await userAPI.updatePreferences(preferences);
+      const response = await userAPI.updatePreferences({ categories });
       if (response.data.status === "success") {
-        updateUser({ preferences: response.data.data.preferences });
-        toast.success("Settings saved successfully");
+        if (useAuthStore.getState().token !== token) return;
+        const { preferences } = response.data.data;
+        await queryClient.cancelQueries({ queryKey: profileKey });
+        if (useAuthStore.getState().token !== token) return;
+        updateUser({ preferences });
+        queryClient.setQueryData(profileKey, (previous) => ({ ...previous, preferences }));
+        setDraftCategories(null);
+        toast.success("Categories saved successfully");
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to save settings");
-      console.error("Settings save error:", error);
     } finally {
       setLoading(false);
     }
   };
 
-  if (!isAuthenticated) {
+  if (!authReady || !isAuthenticated) {
     return null;
   }
 
@@ -96,6 +84,8 @@ export default function SettingsPage() {
       </div>
     );
   }
+
+  if (isError) return <><Header /><p role="alert">Could not load your settings. Please try again.</p></>;
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-dark-bg">
@@ -124,14 +114,11 @@ export default function SettingsPage() {
             <div className="space-y-4">
               <label className="block">
                 <span className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                  Theme
+                  Theme for this browser
                 </span>
                 <div className="grid grid-cols-2 gap-3">
                   <button
-                    onClick={() => {
-                      if (theme !== "light") toggleTheme();
-                      setPreferences((prev) => ({ ...prev, theme: "light" }));
-                    }}
+                    onClick={() => setTheme("light")}
                     className={`p-4 rounded-lg border-2 transition-colors ${
                       theme === "light"
                         ? "border-primary-600 bg-primary-50 dark:bg-primary-900/20"
@@ -142,10 +129,7 @@ export default function SettingsPage() {
                     <span className="block text-sm font-medium">Light</span>
                   </button>
                   <button
-                    onClick={() => {
-                      if (theme !== "dark") toggleTheme();
-                      setPreferences((prev) => ({ ...prev, theme: "dark" }));
-                    }}
+                    onClick={() => setTheme("dark")}
                     className={`p-4 rounded-lg border-2 transition-colors ${
                       theme === "dark"
                         ? "border-primary-600 bg-primary-50 dark:bg-primary-900/20"
@@ -166,7 +150,7 @@ export default function SettingsPage() {
               Preferred Categories
             </h2>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              Select the categories you're most interested in
+              Saved to your account. To filter the dashboard, select a category on the dashboard.
             </p>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {CATEGORIES.map((category) => (
@@ -174,19 +158,19 @@ export default function SettingsPage() {
                   key={category.value}
                   onClick={() => handleCategoryToggle(category.value)}
                   className={`p-3 rounded-lg border-2 transition-colors flex items-center justify-between ${
-                    preferences.categories.includes(category.value)
+                    categories.includes(category.value)
                       ? "border-primary-600 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300"
                       : "border-gray-300 dark:border-dark-border hover:border-primary-400 text-gray-700 dark:text-gray-300"
                   }`}
                 >
                   <span className="text-sm font-medium">{category.label}</span>
-                  {preferences.categories.includes(category.value) && (
+                  {categories.includes(category.value) && (
                     <FiCheck className="w-5 h-5 text-primary-600 dark:text-primary-400" />
                   )}
                 </button>
               ))}
             </div>
-            {preferences.categories.length === 0 && (
+            {categories.length === 0 && (
               <p className="text-sm text-orange-600 dark:text-orange-400 mt-2">
                 Please select at least one category
               </p>
@@ -203,10 +187,10 @@ export default function SettingsPage() {
             </button>
             <button
               onClick={handleSave}
-              disabled={loading || preferences.categories.length === 0}
+              disabled={loading || categories.length === 0}
               className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? "Saving..." : "Save Settings"}
+              {loading ? "Saving..." : "Save Categories"}
             </button>
           </div>
         </div>

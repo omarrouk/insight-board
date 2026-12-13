@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata = {
   title: "InsightBoard - AI-Powered News Dashboard",
   description:
-    "Stay informed with personalized AI-powered news summaries and insights",
+    "Browse the latest available headlines and request AI summaries",
   keywords: "news, AI, dashboard, technology, business, summaries",
 };
 

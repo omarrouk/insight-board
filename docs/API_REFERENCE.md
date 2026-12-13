@@ -64,7 +64,7 @@ Register a new user account.
 
 - `name`: 2-50 characters
 - `email`: Valid email format
-- `password`: Min 6 characters, must contain uppercase, lowercase, and number
+- `password`: At least 6 characters and at most 72 UTF-8 bytes, including an uppercase letter, a lowercase letter and a digit
 
 **Response (201):**
 
@@ -169,7 +169,7 @@ Get currently authenticated user information.
 
 #### PUT /api/auth/password
 
-Change user password.
+Change the password and receive a replacement token. Previous tokens for this account stop working after the change. Use the same new-password rules as registration.
 
 **Authentication:** Required
 
@@ -196,7 +196,8 @@ Change user password.
 
 **Errors:**
 
-- `401`: Current password incorrect
+- `400`: Incorrect current password or invalid new password
+- `401`: Missing, expired or no longer valid session
 
 ---
 
@@ -233,12 +234,12 @@ GET /api/news?category=technology&page=1&limit=10
   "data": {
     "articles": [
       {
-        "articleId": "abc123...",
+        "articleId": "185943729",
         "source": {
-          "id": "techcrunch",
+          "id": null,
           "name": "TechCrunch"
         },
-        "author": "Jane Smith",
+        "author": "TechCrunch",
         "title": "AI Breakthrough in Natural Language Processing",
         "description": "Researchers announce new AI model...",
         "url": "https://example.com/article",
@@ -367,7 +368,7 @@ Get user's saved articles.
   "data": {
     "favorites": [
       {
-        "articleId": "abc123",
+        "articleId": "185943729",
         "title": "Saved Article Title",
         "url": "https://example.com/article",
         "source": "TechCrunch",
@@ -392,7 +393,7 @@ Save an article to favorites.
 
 ```json
 {
-  "articleId": "abc123",
+  "articleId": "185943729",
   "title": "Article Title",
   "url": "https://example.com/article",
   "source": "Source Name"

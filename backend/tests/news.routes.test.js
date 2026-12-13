@@ -84,3 +84,15 @@ test.each([
   expect(body).toMatchObject({ status: "error", message });
   expect(axios.get).not.toHaveBeenCalled();
 });
+
+test.each(["", "/categories/technology", "/search?q=ai"])("GET /api/news%s stages provider results for summarization", async (path) => {
+  const { body } = await getNews(path).expect(200);
+  const [article] = body.data.articles;
+  expect(Article.bulkWrite).toHaveBeenCalledWith([{
+    updateOne: {
+      filter: { articleId: article.articleId },
+      update: { $set: expect.objectContaining({ title: article.title, description: "Sample description" }) },
+      upsert: true,
+    },
+  }], { ordered: false });
+});

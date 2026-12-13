@@ -17,20 +17,7 @@ Make sure you have accounts on:
 
 ## Step 1: Get Your Code on GitHub
 
-If you haven't already, let's get your project on GitHub:
-
-```bash
-# Initialize git if you haven't
-cd c:\Users\OMEN\Desktop\inshight-board
-git init
-git add .
-git commit -m "Ready for deployment!"
-
-# Create a new repository on GitHub, then:
-git remote add origin https://github.com/YOUR_USERNAME/insightboard.git
-git branch -M main
-git push -u origin main
-```
+Use the intended GitHub repository and reviewed branch. Before enabling automatic deployment, confirm the deployment runtime for both services is Node 22.13 or newer, validate the MongoDB version against [Mongoose compatibility](https://mongoosejs.com/docs/compatibility.html), and test with a separate database. Keep the previous deployed build available for rollback.
 
 ---
 
@@ -46,7 +33,7 @@ Good news - if you completed the setup, your MongoDB Atlas database is already g
 4. Confirm your connection string is handy
 
 **Security tip for production:**  
-Once you deploy to Render, you might want to update your IP whitelist to include only Render's IP addresses instead of allowing all IPs (0.0.0.0/0).
+Limit Atlas Network Access to the actual egress addresses or private network used by the backend. Do not grant access from all IPs.
 
 ---
 
@@ -57,7 +44,7 @@ Once you deploy to Render, you might want to update your IP whitelist to include
 1. Go to https://render.com and create a free account
 2. Click the **"New +"** button and select **"Web Service"**
 3. Connect your GitHub account
-4. Find and select your `insightboard` repository
+4. Find and select your `insight-board` repository
 
 ### Configuration Settings
 
@@ -68,7 +55,7 @@ Fill these out:
 - **Branch:** `main`
 - **Root Directory:** `backend`
 - **Runtime:** `Node`
-- **Build Command:** `npm install`
+- **Build Command:** `npm ci`
 - **Start Command:** `npm start`
 - **Plan:** Free (perfect for getting started!)
 
@@ -84,8 +71,8 @@ Click on **"Advanced"** and add these environment variables:
 | `JWT_SECRET`         | A strong random string (use a password generator!)                    |
 | `JWT_EXPIRE`         | `7d`                                                                  |
 | `GNEWS_API_KEY`       | Your GNews key                                                      |
-| `OPENROUTER_API_KEY` | Your existing OpenRouter key. Summaries use `openrouter/free`, with no paid fallback. |
-| `CORS_ORIGIN`        | Leave as `*` for now (we'll update this after deploying the frontend) |
+| `OPENROUTER_API_KEY` | Your existing OpenRouter key. Summaries use `nvidia/nemotron-3.5-lightning:free`, with reasoning disabled and no paid fallback. |
+| `CORS_ORIGIN`        | The exact frontend origin, such as `https://your-app.vercel.app`. Keep it restricted while setting up. |
 
 ### Deploy!
 
@@ -104,7 +91,7 @@ Once it's done, you'll get a URL like: `https://insightboard-api.onrender.com`
 1. Head to https://vercel.com
 2. Sign up using your GitHub account (makes things super easy)
 3. Click **"Add New..."** then **"Project"**
-4. Import your `insightboard` repository
+4. Import your `insight-board` repository
 
 ### Configuration
 
@@ -122,7 +109,6 @@ Click on **"Environment Variables"** and add:
 | Name                   | Value                                      |
 | ---------------------- | ------------------------------------------ |
 | `NEXT_PUBLIC_API_URL`  | `https://your-render-url.onrender.com/api` |
-| `NEXT_PUBLIC_APP_NAME` | `InsightBoard`                             |
 
 (Replace `your-render-url` with the actual URL from Render!)
 
@@ -171,7 +157,6 @@ Now that you have your Vercel URL, go back to:
 2. **Test Registration**
 
    - Create new account ✓
-   - Receive confirmation ✓
 
 3. **Test Login**
 
@@ -201,7 +186,7 @@ Use tools:
 
 Target metrics:
 
-- Load time < 3 seconds ✓
+- Record load time under stated device and network conditions
 - Performance score > 85 ✓
 - Accessibility score > 90 ✓
 

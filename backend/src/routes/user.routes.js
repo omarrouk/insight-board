@@ -11,6 +11,7 @@ const {
 const { protect } = require("../middleware/auth.middleware");
 const {
   preferencesValidation,
+  profileValidation,
   favoriteValidation,
 } = require("../middleware/validation.middleware");
 
@@ -27,6 +28,6 @@ router.put("/preferences", preferencesValidation, updatePreferences);
 
 // Profile
 router.get("/profile", getProfile);
-router.put("/profile", updateProfile);
+router.put("/profile", profileValidation, updateProfile);
 
 module.exports = router;

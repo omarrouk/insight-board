@@ -1,21 +1,21 @@
 # InsightBoard
 
-> Your personalized news companion - bringing you the latest headlines with AI-powered summaries, so you can stay informed without the information overload.
+> Browse the latest available headlines and request AI summaries when you need them.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Node](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)
-![Next.js](https://img.shields.io/badge/Next.js-14-black)
+![Node](https://img.shields.io/badge/node-%3E%3D22.13.0-brightgreen)
+![Next.js](https://img.shields.io/badge/Next.js-16-black)
 
 ## ✨ Features
 
-- **Real-time News Feeds** - Get the latest headlines as they happen
+- **News feed** - Browse the latest headlines available through GNews
 - **AI Summaries** - Guests and signed-in users can press **Summarize article** on any dashboard card. Only that article is requested. The summary scrolls inside the card, without changing its height.
 - **Pagination** - Use Previous and Next below the feed to browse up to 10 results per page. Changing a filter or search returns you to page 1.
 - **Smart Filtering** - Browse by categories like Tech, Science, Business, and more
 - **Personal Collections** - Save your favorite articles for later reading
 - **Quick Search** - Find exactly what you're looking for
 - **Dark Mode** - Easy on the eyes, day or night
-- **Secure Login** - Your data is protected with JWT authentication
+- **Accounts** - Register, sign in with JWT authentication, and manage your profile
 - **Mobile-Friendly** - Looks great on any device
 
 ## 🏗️ Architecture
@@ -39,71 +39,33 @@
 ## 📁 Project Structure
 
 ```
-inshight-board/
-├── frontend/           # Next.js application
-│   ├── src/
-│   │   ├── app/       # App router pages
-│   │   ├── components/# Reusable components
-│   │   ├── lib/       # Utilities and API clients
-│   │   └── styles/    # Global styles
-│   └── public/        # Static assets
-│
-├── backend/           # Express.js API
-│   ├── src/
-│   │   ├── config/    # Configuration files
-│   │   ├── controllers/# Route controllers
-│   │   ├── middleware/# Custom middleware
-│   │   ├── models/    # MongoDB models
-│   │   ├── routes/    # API routes
-│   │   ├── services/  # Business logic
-│   │   └── utils/     # Helper functions
-│   └── server.js      # Entry point
-│
-└── docs/              # Documentation
+insight-board/
+├── frontend/          # Next.js app
+│   └── src/
+│       ├── app/       # Routes and globals.css
+│       ├── components/
+│       └── lib/       # API client, state and utilities
+├── backend/           # Express API
+│   ├── src/           # Controllers, middleware, models, routes and services
+│   ├── tests/         # Jest regression tests
+│   └── server.js
+└── docs/
 ```
 
-## 🚀 Getting Started
+## 🚀 Getting started
 
-### Prerequisites
+Use Node.js 22.13 or newer (the project checks run on Node 22), npm, a supported MongoDB instance or Atlas cluster, and API keys for GNews and OpenRouter.
 
-- Node.js >= 18.0.0
-- npm or yarn
-- MongoDB Atlas account
-- GNews key
-- OpenRouter API key
+```bash
+git clone https://github.com/omarrouk/insight-board.git
+cd insight-board
+npm ci
+npm run install:all
+cp backend/.env.example backend/.env
+cp frontend/.env.local.example frontend/.env.local
+```
 
-### Installation
-
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/yourusername/insightboard.git
-   cd insightboard
-   ```
-
-2. **Setup Backend**
-
-   ```bash
-   cd backend
-   npm install
-   cp .env.example .env
-   # Add your API keys and database connection to .env
-   npm run dev
-   ```
-
-3. **Setup Frontend**
-
-   ```bash
-   cd frontend
-   npm install
-   cp .env.local.example .env.local
-   # Update with your backend API URL
-   npm run dev
-   ```
-
-4. **Open your browser**
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:5000
+Set the database URI, a strong JWT secret and the API keys in `backend/.env`. Run `npm run dev:backend` and `npm run dev:frontend` in two terminals, both starting at the repository root. Alternatively run `npm run dev` from the root. Open the [frontend](http://localhost:3000) or check the [backend health endpoint](http://localhost:5000/health).
 
 ## 🔧 Environment Variables
 
@@ -123,7 +85,6 @@ CORS_ORIGIN=http://localhost:3000
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:5000/api
-NEXT_PUBLIC_APP_NAME=InsightBoard
 ```
 
 ## 📚 Documentation
@@ -136,19 +97,20 @@ Check out the `/docs` folder for detailed guides:
 
 ## 🧪 Testing
 
-From the repository root:
+After installation, run these from the repository root:
 
 ```bash
-npm --prefix backend ci
-npm --prefix backend test
+npm run lint
+npm test
+npm run build
 ```
 
-The backend regression tests cover the news feed, category and search routes,
-including pagination and invalid requests. They use local fixtures in place of
-GNews, MongoDB and OpenRouter. No API keys, database connection or separately
-running server are required. The frontend does not currently have a test script.
+The backend tests cover authentication and profile validation, password changes,
+news pagination, category/search staging and summary behavior. External APIs and
+MongoDB operations are mocked; no API keys or running database are required for
+`npm test`. The frontend is checked by lint and a production build.
 
-## � Deployment
+## 🚢 Deployment
 
 The app is designed to deploy easily:
 
@@ -162,11 +124,11 @@ See `/docs/DEPLOYMENT.md` for detailed instructions.
 
 **Frontend:**
 
-- Next.js 14 (App Router)
-- React 18
+- Next.js 16 (App Router)
+- React 19
 - TailwindCSS
 - Axios
-- React Query
+- TanStack Query
 
 **Backend:**
 
@@ -180,17 +142,18 @@ See `/docs/DEPLOYMENT.md` for detailed instructions.
 
 - GNews for news aggregation
   - The news API supports `page` and `limit` for headlines, categories, and search. It defaults to 10 articles per page; higher limits depend on your GNews plan. See the [API reference](docs/API_REFERENCE.md).
-- OpenRouter for AI summaries
+- OpenRouter for on-demand summaries using `nvidia/nemotron-3.5-lightning:free`, with reasoning disabled and no paid fallback
 - MongoDB Atlas for database
 - Vercel for frontend hosting
 - Render for backend hosting
 
-## 📈 Performance
+## Caching and preferences
 
-- Page load time: < 3 seconds
-- Responsive on all devices
-- Optimized API calls
-- Cached responses
+The frontend reuses recent query results. Generated summaries are cached per
+article in MongoDB. Neither is a general cache for backend responses. The
+available headlines and their freshness depend on GNews. Saved categories are
+stored on your account, while the dashboard filter and browser theme are local
+controls.
 
 ## 🔒 Security
 
@@ -210,7 +173,7 @@ See `/docs/DEPLOYMENT.md` for detailed instructions.
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+Package metadata lists MIT. This repository does not currently include a standalone license file.
 
 ## 👤 Author
 

@@ -1,25 +1,3 @@
-/**
- * Remove near-duplicate articles based on normalized title similarity
- * Keeps the first occurrence of each unique (normalized) title
- * Optionally, you can enhance with fuzzy matching or URL comparison
- * @param {Array} articles - Array of article objects (must have 'title')
- * @returns {Array} Deduplicated articles
- */
-export const deduplicateArticles = (articles) => {
-  const seen = new Set();
-  const normalize = (str) =>
-    str
-      .toLowerCase()
-      .replace(/[^a-z0-9 ]/gi, "")
-      .replace(/\s+/g, " ")
-      .trim();
-  return articles.filter((article) => {
-    const normTitle = normalize(article.title || "");
-    if (seen.has(normTitle)) return false;
-    seen.add(normTitle);
-    return true;
-  });
-};
 import { formatDistanceToNow } from "date-fns";
 
 /**
@@ -28,18 +6,9 @@ import { formatDistanceToNow } from "date-fns";
 export const formatRelativeTime = (date) => {
   try {
     return formatDistanceToNow(new Date(date), { addSuffix: true });
-  } catch (error) {
+  } catch {
     return "Unknown date";
   }
-};
-
-/**
- * Truncate text to specified length
- */
-export const truncateText = (text, maxLength = 100) => {
-  if (!text) return "";
-  if (text.length <= maxLength) return text;
-  return text.substring(0, maxLength).trim() + "...";
 };
 
 /**
@@ -77,25 +46,7 @@ export const isValidEmail = (email) => {
 export const isStrongPassword = (password) => {
   // At least 6 characters, 1 uppercase, 1 lowercase, 1 number
   const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$/;
-  return passwordRegex.test(password);
-};
-
-/**
- * Generate article placeholder image
- */
-export const getPlaceholderImage = (category) => {
-  const colors = {
-    technology: "from-blue-400 to-blue-600",
-    business: "from-green-400 to-green-600",
-    science: "from-purple-400 to-purple-600",
-    health: "from-red-400 to-red-600",
-    entertainment: "from-pink-400 to-pink-600",
-    sports: "from-orange-400 to-orange-600",
-    general: "from-gray-400 to-gray-600",
-  };
-
-  const gradient = colors[category?.toLowerCase()] || colors.general;
-  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%23667eea'/%3E%3Cstop offset='100%25' style='stop-color:%23764ba2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='400' height='300' fill='url(%23a)'/%3E%3C/svg%3E`;
+  return passwordRegex.test(password) && new TextEncoder().encode(password).length <= 72;
 };
 
 /**
@@ -109,19 +60,4 @@ export const getErrorMessage = (error) => {
     return error.message;
   }
   return "An unexpected error occurred";
-};
-
-/**
- * Debounce function
- */
-export const debounce = (func, wait) => {
-  let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
-    clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
-  };
 };

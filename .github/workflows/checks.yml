@@ -1,0 +1,24 @@
+name: Project checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+            backend/package-lock.json
+      - run: npm ci && npm run install:all
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          INSIGHTBOARD_BUILD_DIR: .next-local
+          NEXT_TELEMETRY_DISABLED: 1

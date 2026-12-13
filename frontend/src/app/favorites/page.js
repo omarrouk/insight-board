@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { userAPI } from "@/lib/api";
-import { useAuthStore, useNewsStore } from "@/lib/store";
+import { useAuthReady, useAuthStore } from "@/lib/store";
 import Header from "@/components/Header";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { FiHeart, FiExternalLink, FiTrash2 } from "react-icons/fi";
@@ -12,22 +12,10 @@ import toast from "react-hot-toast";
 
 export default function FavoritesPage() {
   const router = useRouter();
-  const { isAuthenticated } = useAuthStore();
-  const [authReady, setAuthReady] = useState(false);
-  const { favorites, setFavorites, removeFavorite } = useNewsStore();
-
-  // Wait for browser auth storage before treating the initial state as signed out.
-  useEffect(() => {
-    const authPersistence = useAuthStore.persist;
-    if (!authPersistence) {
-      setAuthReady(true);
-      return;
-    }
-
-    const unsubscribe = authPersistence.onFinishHydration(() => setAuthReady(true));
-    setAuthReady(authPersistence.hasHydrated());
-    return unsubscribe;
-  }, []);
+  const { isAuthenticated, user, token } = useAuthStore();
+  const authReady = useAuthReady();
+  const queryClient = useQueryClient();
+  const favoriteKey = ["account", user?.id, "favorites"];
 
   useEffect(() => {
     if (authReady && !isAuthenticated) {
@@ -36,28 +24,21 @@ export default function FavoritesPage() {
     }
   }, [authReady, isAuthenticated, router]);
 
-  const { isLoading } = useQuery(
-    ["favorites"],
-    async () => {
-      const response = await userAPI.getFavorites();
-      return response.data;
-    },
-    {
-      enabled: authReady && isAuthenticated,
-      onSuccess: (data) => {
-        setFavorites(data.data?.favorites || []);
-      },
-    }
-  );
+  const { data: favorites = [], isLoading, isError } = useQuery({
+    queryKey: favoriteKey,
+    queryFn: async ({ signal }) => (await userAPI.getFavorites(signal)).data.data.favorites,
+    enabled: authReady && isAuthenticated && Boolean(user?.id),
+  });
 
   const handleRemoveFavorite = async (articleId) => {
     try {
-      await userAPI.removeFavorite(articleId);
-      removeFavorite(articleId);
+      const response = await userAPI.removeFavorite(articleId);
+      if (useAuthStore.getState().token !== token) return;
+      queryClient.setQueryData(favoriteKey, response.data.data.favorites);
+      queryClient.invalidateQueries({ queryKey: ["account", user.id, "profile"] });
       toast.success("Removed from favorites");
-    } catch (error) {
+    } catch {
       toast.error("Failed to remove favorite");
-      console.error("Remove favorite error:", error);
     }
   };
 
@@ -79,13 +60,15 @@ export default function FavoritesPage() {
             </h1>
           </div>
           <p className="text-gray-600 dark:text-gray-400">
-            Articles you've saved for later
+            Articles you&apos;ve saved for later
           </p>
         </div>
 
         {/* Favorites List */}
         {isLoading ? (
           <LoadingSpinner size="lg" />
+        ) : isError ? (
+          <p role="alert">Could not load your favorites. Please try again.</p>
         ) : favorites.length === 0 ? (
           <div className="text-center py-16">
             <FiHeart className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />

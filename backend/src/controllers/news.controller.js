@@ -123,6 +123,8 @@ exports.getByCategory = async (req, res, next) => {
       pageSize: parseInt(limit),
     });
 
+    await stageArticles(newsData.articles);
+
     res.status(200).json({
       status: "success",
       results: newsData.articles.length,
